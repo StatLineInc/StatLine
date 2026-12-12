@@ -3334,8 +3334,8 @@
   ],
   "x-statline-snapshot": {
     "source_release": "4.0.0rc7",
-    "generated_at": "2026-12-12T09:36:30.661398+00:00",
-    "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+    "generated_at": "2026-12-12T09:55:59.306914+00:00",
+    "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
     "response_format": "compact opt-in; legacy default"
   }
 }

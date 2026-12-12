@@ -1,6 +1,6 @@
 {
   "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T09:36:30.661398+00:00",
+  "generated_at": "2026-12-12T09:55:59.306914+00:00",
   "release_channels": {
     "stable": {
       "line": "v3",
@@ -14,7 +14,7 @@
     }
   },
   "requires_python": ">=3.10,<3.15",
-  "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+  "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
   "release_highlights": [
     "The Gateway supports opt-in `response_format=\"compact\"`, moving equal context, weights and explanation configuration into `shared` without changing scored values. Legacy remains the default.",
     "Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for the synthetic sample models), including through raw and mapped filtering.",
@@ -126,7 +126,7 @@
       "generation": 1,
       "hits": 27,
       "misses": 1,
-      "last_rebuild_ms": 15.943,
+      "last_rebuild_ms": 23.979,
       "adapters": 4,
       "names": 13,
       "specs": 4,
@@ -309,11 +309,11 @@
   "source_documents": [
     {
       "path": "README.md",
-      "sha256": "f4d9c726c760444a9101f501e0c853f0f960879f7f9eb3a6335db74bf840fa19"
+      "sha256": "ff345154a4d5fb3780176d09e2f20402b5c5c2059647ce71066f846571137ecf"
     },
     {
       "path": "statline/gateway/V4_API.md",
-      "sha256": "604ff8597730e233431aad5641f1b91c5407a441098875c7e0fa191ca5551eb5"
+      "sha256": "09c0b0aec51dd99c56c9f26e94f7ee21043a992c5360b8514a4650b80584e792"
     },
     {
       "path": "ARCHITECTURE.md",

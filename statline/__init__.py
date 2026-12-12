@@ -28,9 +28,13 @@ from statline.public import (
     score_row,
 )
 
-was_enabled = gc.isenabled()
+# Temporary RC7 garbage collection policy.
+# Custom collection management is deferred to RC8.
 
-if was_enabled:
+# Switch to 'false' to re-enable automatic garbage collection.
+_DISABLE_AUTOMATIC_GC = True
+
+if _DISABLE_AUTOMATIC_GC and gc.isenabled():
     gc.disable()
 
 __all__ = [

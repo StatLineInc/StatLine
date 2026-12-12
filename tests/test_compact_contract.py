@@ -114,9 +114,7 @@ def test_identity_survives_both_filters_and_duplicate_names() -> None:
 
 
 def test_mapped_input_without_names_retains_source_position() -> None:
-    rows = map_batch(
-        "sample.players", load_dataset("SAMPLE/sample_players.csv", limit=2)
-    )
+    rows = map_batch("sample.players", load_dataset("SAMPLE/sample_players.csv", limit=2))
     payload = _score_request(
         ScoreIn(adapter="sample.players", rows=rows, input_kind="mapped", response_format="compact")
     )
@@ -290,9 +288,7 @@ def test_openapi_and_serialized_contract_are_coordinated(monkeypatch: pytest.Mon
 
 
 def test_json_encoding_savings_use_actual_responses() -> None:
-    legacy = _score_request(
-        ScoreIn(adapter="sample.players", dataset="SAMPLE/sample_players.csv")
-    )
+    legacy = _score_request(ScoreIn(adapter="sample.players", dataset="SAMPLE/sample_players.csv"))
     compact = _score_request(
         ScoreIn(
             adapter="sample.players",
@@ -335,9 +331,7 @@ def portable_fixture(value: Any) -> Any:
         ),
     ],
 )
-def test_rc7_synthetic_full_output_is_stable(
-    name: str, dataset: str, expected: str
-) -> None:
+def test_rc7_synthetic_full_output_is_stable(name: str, dataset: str, expected: str) -> None:
     results = score(name, load_dataset(dataset), mode="batch", weights="pri")
     encoded = json.dumps(
         portable_fixture(results), sort_keys=True, separators=(",", ":"), allow_nan=False

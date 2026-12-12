@@ -40,7 +40,9 @@ def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
     assert "AUTO-GENERATED RUNTIME ADAPTER — DO NOT EDIT DIRECTLY" in text
     assert f"# Version: {info['metadata']['version']}" in text
 
-    assert load_spec(rendered).metadata.id == load_spec(SAMPLE_PLAYERS).metadata.id == "sample.players"
+    assert (
+        load_spec(rendered).metadata.id == load_spec(SAMPLE_PLAYERS).metadata.id == "sample.players"
+    )
 
     stdout = io.StringIO()
     stderr = io.StringIO()
@@ -92,7 +94,17 @@ def test_cli_scores_dotted_adapter_id_and_exposes_statpack_commands() -> None:
     runner = CliRunner()
     score = runner.invoke(
         app,
-        ["--mode", "local", "score", "--adapter", "sample.players", "--limit", "1", "--fmt", "json"],
+        [
+            "--mode",
+            "local",
+            "score",
+            "--adapter",
+            "sample.players",
+            "--limit",
+            "1",
+            "--fmt",
+            "json",
+        ],
     )
     help_result = runner.invoke(app, ["--mode", "local", "statpack", "--help"])
 

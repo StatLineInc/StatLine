@@ -1,12 +1,12 @@
 {
   "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T09:36:30.661398+00:00",
-  "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+  "generated_at": "2026-12-12T09:55:59.306914+00:00",
+  "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
   "snapshots": [
     {
       "engine_version": "4.0.0rc7",
-      "generated_at": "2026-12-12T09:36:30.661398+00:00",
-      "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+      "generated_at": "2026-12-12T09:55:59.306914+00:00",
+      "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
       "adapter": "sample.players",
       "adapter_version": "4.0.0",
       "dataset": "SAMPLE/sample_players.csv",
@@ -46,8 +46,8 @@
           "telem": 0.0
         }
       },
-      "dataset_sha256": "09cc0d1890381c5075bb7bd1135b438d9ebfbd86f0a9e5b0c6d55485a3585254",
-      "schema_sha256": "cd46aec94e499d002422ebd169d6f530894c2b5480dc8fcb60d88a1478c264ff",
+      "dataset_sha256": "42a48e222329428856e87032c35031ea410931354bfda55d2bc45ed5b9e03cf3",
+      "schema_sha256": "f287c261423fb23b93a6fe43bbaa62b160a3802ede5bfb7b85ec4063530609b3",
       "api_request": {
         "adapter": "sample.players",
         "dataset": "SAMPLE/sample_players.csv",
@@ -1776,38 +1776,38 @@
         },
         "weights": {
           "pri": {
-            "scoring_gravity": 0.14,
-            "wl": 0.025,
-            "spg_sig": 0.02,
-            "offball": 0.06,
-            "two_way": 0.05,
-            "helios": 0.13,
-            "aefg": 0.28,
-            "gp": 0.025,
-            "effloor": 0.05,
-            "stocks": 0.05,
             "handle": 0.04,
-            "tov_eff": 0.12,
+            "two_way": 0.05,
+            "gp": 0.025,
+            "aefg": 0.28,
+            "effloor": 0.05,
             "vers": 0.09,
+            "spg_sig": 0.02,
             "bpg_sig": 0.02,
-            "telem": 0.0
+            "stocks": 0.05,
+            "helios": 0.13,
+            "telem": 0.0,
+            "tov_eff": 0.12,
+            "wl": 0.025,
+            "scoring_gravity": 0.14,
+            "offball": 0.06
           },
           "pri_alt": {
-            "scoring_gravity": 0.0,
-            "wl": 0.025,
-            "spg_sig": 0.02,
-            "offball": 0.05,
-            "two_way": 0.07,
-            "helios": 0.09,
-            "aefg": 0.24,
-            "gp": 0.025,
-            "effloor": 0.08,
-            "stocks": 0.05,
             "handle": 0.07,
-            "tov_eff": 0.22,
+            "two_way": 0.07,
+            "gp": 0.025,
+            "aefg": 0.24,
+            "effloor": 0.08,
             "vers": 0.08,
+            "spg_sig": 0.02,
             "bpg_sig": 0.03,
-            "telem": 0.0
+            "stocks": 0.05,
+            "helios": 0.09,
+            "telem": 0.0,
+            "tov_eff": 0.22,
+            "wl": 0.025,
+            "scoring_gravity": 0.0,
+            "offball": 0.05
           }
         },
         "penalties": {},
@@ -88501,8 +88501,8 @@
     },
     {
       "engine_version": "4.0.0rc7",
-      "generated_at": "2026-12-12T09:36:30.661398+00:00",
-      "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+      "generated_at": "2026-12-12T09:55:59.306914+00:00",
+      "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
       "adapter": "sample.teams",
       "adapter_version": "4.0.0",
       "dataset": "SAMPLE/sample_teams.csv",
@@ -88544,8 +88544,8 @@
           "form": 0.0
         }
       },
-      "dataset_sha256": "1f3306b178d237a6611a77116e70a9670408442193c8df35413d10ac5e055fd8",
-      "schema_sha256": "f76497616d6d97d546382ca586daa2cc7ebdc67b0a7ea317da31736a4915b974",
+      "dataset_sha256": "042824b0a29a2a6c916ec4f0b920692969a7f2873e215accf935b2136e8facad",
+      "schema_sha256": "6353bd611ac74658262de59c144383bece5634df9a79dc68777cc6763e2bfd11",
       "api_request": {
         "adapter": "sample.teams",
         "dataset": "SAMPLE/sample_teams.csv",
@@ -89662,44 +89662,44 @@
         },
         "weights": {
           "pri": {
-            "net": 0.46,
-            "wl": 0.18,
+            "form": 0.08,
             "offense": 0.14,
             "telem": 0.0,
-            "form": 0.08,
-            "defense": 0.14
+            "net": 0.46,
+            "defense": 0.14,
+            "wl": 0.18
           },
           "standings": {
-            "net": 0.38,
-            "wl": 0.48,
+            "form": 0.06,
             "offense": 0.04,
             "telem": 0.0,
-            "form": 0.06,
-            "defense": 0.04
+            "net": 0.38,
+            "defense": 0.04,
+            "wl": 0.48
           },
           "predictive": {
-            "net": 0.57,
-            "wl": 0.27,
+            "form": 0.08,
             "offense": 0.04,
             "telem": 0.0,
-            "form": 0.08,
-            "defense": 0.04
+            "net": 0.57,
+            "defense": 0.04,
+            "wl": 0.27
           },
           "offense": {
-            "net": 0.15,
-            "wl": 0.1,
+            "form": 0.0,
             "offense": 0.75,
             "telem": 0.0,
-            "form": 0.0,
-            "defense": 0.0
+            "net": 0.15,
+            "defense": 0.0,
+            "wl": 0.1
           },
           "defense": {
-            "net": 0.1,
-            "wl": 0.15,
+            "form": 0.0,
             "offense": 0.0,
             "telem": 0.0,
-            "form": 0.0,
-            "defense": 0.75
+            "net": 0.1,
+            "defense": 0.75,
+            "wl": 0.15
           }
         },
         "penalties": {},

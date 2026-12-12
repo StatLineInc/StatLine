@@ -1,6 +1,6 @@
 # StatLine Privacy Policy
 
-**Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7**
+## Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7
 
 StatLine, Inc. ("StatLine," "we," "us"), an Indiana corporation, explains here how personal information is handled in the official StatLine website, hosted Gateway/API, organization services, support and related business operations (Services). Contact: [support@statline.dev](mailto:support@statline.dev). This policy does not govern independent operators or their deployments, and does not replace an applicable software license or a separately executed data-processing agreement.
 
@@ -36,7 +36,7 @@ Information may be processed where StatLine or its providers operate. Where requ
 
 ## 6. Your choices and rights
 
-Depending on applicable law and eligibility, you may have rights to access, correct, delete, obtain a portable copy, restrict or object to processing, withdraw consent, opt out of certain processing, or appeal a denied request. Submit a request to support@statline.dev with sufficient detail to identify the relevant account or processing. We may verify identity and authority, and will respond within applicable legal time limits. If your organization controls the information, we may refer you to it or assist it as required. Where available, you may appeal by replying to our determination and may contact the appropriate regulator. We will not unlawfully discriminate for exercising privacy rights.
+Depending on applicable law and eligibility, you may have rights to access, correct, delete, obtain a portable copy, restrict or object to processing, withdraw consent, opt out of certain processing, or appeal a denied request. Submit a request to <support@statline.dev> with sufficient detail to identify the relevant account or processing. We may verify identity and authority, and will respond within applicable legal time limits. If your organization controls the information, we may refer you to it or assist it as required. Where available, you may appeal by replying to our determination and may contact the appropriate regulator. We will not unlawfully discriminate for exercising privacy rights.
 
 ## 7. Children and sensitive information
 
@@ -44,4 +44,4 @@ The Services are not directed to children under 13. Do not submit children's per
 
 ## 8. Changes and contact
 
-We will publish revised versions and provide additional notice when required by law or contract. Material changes will not retroactively eliminate privacy rights. Contact StatLine, Inc. at support@statline.dev for privacy requests and questions.
+We will publish revised versions and provide additional notice when required by law or contract. Material changes will not retroactively eliminate privacy rights. Contact StatLine, Inc. at <support@statline.dev> for privacy requests and questions.

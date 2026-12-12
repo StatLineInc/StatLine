@@ -1,6 +1,6 @@
 # StatLine Terms of Service
 
-**Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7**
+## Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7
 
 These Terms govern the official hosted services and commercial relationships of StatLine, Inc., an Indiana corporation ("Company," "we," "us"). They include hosted Gateway/API access, managed organization profiles, integration and implementation services, support and related paid services (Services), including supported SADE integrations. The [Acceptable Use Policy](aup.md) governs hosted access; the [Privacy Policy](privacypolicy.md) describes personal-information handling. Separate signed agreements govern their specific subject matter. The software license is a separate grant.
 
@@ -46,7 +46,7 @@ Except for rights granted by applicable licenses or separate agreements, Company
 
 ## 9. Suspension, termination and data access
 
-You may stop using Services or cancel under applicable order terms. We may proportionately suspend or terminate official hosted access for nonpayment, material breach, security risk, legal requirements or abuse; where practicable, provide notice and an opportunity to remedy. Urgent restrictions may be imposed where justified. You may request review through support@statline.dev. Termination does not extinguish existing software-license grants, accrued obligations or independent rights. Data export and deletion requests will be handled under applicable law and agreement, subject to legitimate retention needs.
+You may stop using Services or cancel under applicable order terms. We may proportionately suspend or terminate official hosted access for nonpayment, material breach, security risk, legal requirements or abuse; where practicable, provide notice and an opportunity to remedy. Urgent restrictions may be imposed where justified. You may request review through <support@statline.dev>. Termination does not extinguish existing software-license grants, accrued obligations or independent rights. Data export and deletion requests will be handled under applicable law and agreement, subject to legitimate retention needs.
 
 ## 10. Disclaimers and liability
 

@@ -263,7 +263,9 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
             identity_field = document["source_id_field"]
             with csv_path.open("w", encoding="utf-8", newline="") as stream:
                 writer = csv.DictWriter(
-                    stream, fieldnames=["source_index", "source_id", *csv_fields], lineterminator="\n"
+                    stream,
+                    fieldnames=["source_index", "source_id", *csv_fields],
+                    lineterminator="\n",
                 )
                 writer.writeheader()
                 for flat, result in zip(exported, gateway_output["results"], strict=True):

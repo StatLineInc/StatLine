@@ -114,7 +114,11 @@ def test_rc7_import_preserves_disabled_automatic_gc() -> None:
     import sys
 
     result = subprocess.run(
-        [sys.executable, "-c", "import gc; gc.enable(); import statline; assert not gc.isenabled()"],
+        [
+            sys.executable,
+            "-c",
+            "import gc; gc.enable(); import statline; assert not gc.isenabled()",
+        ],
         capture_output=True,
         text=True,
     )

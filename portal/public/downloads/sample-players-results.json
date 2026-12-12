@@ -1,14 +1,14 @@
 {
   "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T09:36:30.661398+00:00",
-  "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
+  "generated_at": "2026-12-12T09:55:59.306914+00:00",
+  "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
   "adapter": "sample.players",
   "adapter_version": "4.0.0",
   "dataset": "SAMPLE/sample_players.csv",
   "mode": "batch",
   "weights": "pri",
-  "dataset_sha256": "09cc0d1890381c5075bb7bd1135b438d9ebfbd86f0a9e5b0c6d55485a3585254",
-  "schema_sha256": "cd46aec94e499d002422ebd169d6f530894c2b5480dc8fcb60d88a1478c264ff",
+  "dataset_sha256": "42a48e222329428856e87032c35031ea410931354bfda55d2bc45ed5b9e03cf3",
+  "schema_sha256": "f287c261423fb23b93a6fe43bbaa62b160a3802ede5bfb7b85ec4063530609b3",
   "api_request": {
     "adapter": "sample.players",
     "dataset": "SAMPLE/sample_players.csv",
