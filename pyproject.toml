@@ -240,17 +240,6 @@ typeCheckingMode = "strict"
 stubPath = "typings"
 reportMissingTypeStubs = "none"
 
-[[tool.pyright.executionEnvironments]]
-root = "tests"
-extraPaths = ["."]
-reportUnknownVariableType = "warning"
-reportUnknownMemberType = "warning"
-reportUnknownArgumentType = "warning"
-reportUnknownParameterType = "warning"
-
-[[tool.pyright.executionEnvironments]]
-root = "."
-
 exclude = [
   ".venv",
   "**/__pycache__",
@@ -270,6 +259,17 @@ exclude = [
   "portal/build/**",
   "integrations/**/node_modules/**",
 ]
+
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["."]
+reportUnknownVariableType = "warning"
+reportUnknownMemberType = "warning"
+reportUnknownArgumentType = "warning"
+reportUnknownParameterType = "warning"
+
+[[tool.pyright.executionEnvironments]]
+root = "."
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"
