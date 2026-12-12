@@ -66,13 +66,13 @@ def test_row_specific_metadata_wins_when_expanding() -> None:
 def test_gateway_compact_is_mathematically_identical(
     count: int, profiles: list[str] | None
 ) -> None:
-    rows = load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv")[:count]
+    rows = load_dataset("SAMPLE/sample_players.csv")[:count]
     legacy = _score_request(
-        ScoreIn(adapter="eba.players", rows=rows, profiles=profiles, include_mapped=True)
+        ScoreIn(adapter="sample.players", rows=rows, profiles=profiles, include_mapped=True)
     )
     compact = _score_request(
         ScoreIn(
-            adapter="eba.players",
+            adapter="sample.players",
             rows=rows,
             profiles=profiles,
             include_mapped=True,
@@ -86,7 +86,7 @@ def test_gateway_compact_is_mathematically_identical(
 
 
 def test_identity_survives_both_filters_and_duplicate_names() -> None:
-    seed = load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv", limit=1)[0]
+    seed = load_dataset("SAMPLE/sample_players.csv", limit=1)[0]
     rows: list[dict[str, Any]] = [
         dict(seed, PLAYER="Same Name", TEAM="Excluded", GP=12),
         dict(seed, PLAYER="Same Name", TEAM="Eligible", GP=0),
@@ -95,7 +95,7 @@ def test_identity_survives_both_filters_and_duplicate_names() -> None:
     ]
     payload = _score_request(
         ScoreIn(
-            adapter="eba.players",
+            adapter="sample.players",
             rows=rows,
             filters={"team": "Eligible", "min_gp": 3},
             response_format="compact",
@@ -114,11 +114,9 @@ def test_identity_survives_both_filters_and_duplicate_names() -> None:
 
 
 def test_mapped_input_without_names_retains_source_position() -> None:
-    rows = map_batch(
-        "eba.players", load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv", limit=2)
-    )
+    rows = map_batch("sample.players", load_dataset("SAMPLE/sample_players.csv", limit=2))
     payload = _score_request(
-        ScoreIn(adapter="eba.players", rows=rows, input_kind="mapped", response_format="compact")
+        ScoreIn(adapter="sample.players", rows=rows, input_kind="mapped", response_format="compact")
     )
     assert [row["source_index"] for row in payload["results"]] == [0, 1]
     assert all("source_id" not in row for row in payload["results"])
@@ -127,8 +125,8 @@ def test_mapped_input_without_names_retains_source_position() -> None:
 def test_lean_output_does_not_gain_diagnostics() -> None:
     payload = _score_request(
         ScoreIn(
-            adapter="eba.players",
-            rows=load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv", limit=2),
+            adapter="sample.players",
+            rows=load_dataset("SAMPLE/sample_players.csv", limit=2),
             response_format="compact",
             profiles=["PRI"],
             output={"show_components": False, "show_buckets": False},
@@ -145,8 +143,8 @@ def test_lean_output_does_not_gain_diagnostics() -> None:
 @pytest.mark.parametrize(
     "adapter_name,dataset",
     [
-        ("eba.players", "EBA_Elevate302/eba_players_gp3_plus.csv"),
-        ("eba.teams", "EBA_Elevate302/eba_s1_teams.csv"),
+        ("sample.players", "SAMPLE/sample_players.csv"),
+        ("sample.teams", "SAMPLE/sample_teams.csv"),
         ("urrl.players", "URRL/S20/RB/FINAL.csv"),
     ],
 )
@@ -210,8 +208,8 @@ def test_explanations_reconcile_with_actual_kernel(
 
 
 def test_caps_and_unscoreable_explanation_remain_explicit() -> None:
-    adapter = load_adapter("eba.players")
-    mapped = map_batch(adapter, load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv", limit=1))
+    adapter = load_adapter("sample.players")
+    mapped = map_batch(adapter, load_dataset("SAMPLE/sample_players.csv", limit=1))
     mapped[0]["scoreable"] = 0
     result = calculate_pri(
         mapped, adapter, caps_override={"gp": 1}, output={"show_explanation": True}
@@ -227,8 +225,8 @@ def test_caps_and_unscoreable_explanation_remain_explicit() -> None:
 def test_row_caps_preserve_individual_attributions() -> None:
     payload = _score_request(
         ScoreIn(
-            adapter="eba.players",
-            dataset="EBA_Elevate302/eba_players_gp3_plus.csv",
+            adapter="sample.players",
+            dataset="SAMPLE/sample_players.csv",
             dataset_limit=2,
             caps_mode="row",
             response_format="compact",
@@ -245,16 +243,16 @@ def test_row_caps_preserve_individual_attributions() -> None:
 def test_adapter_identity_override_is_generic(monkeypatch: pytest.MonkeyPatch) -> None:
     import statline.gateway.adapters.scoring as pipeline
 
-    original = load_adapter("eba.players")
+    original = load_adapter("sample.players")
     metadata = replace(original.metadata, meta={"source_id_field": "CUSTOM_ID"})
 
     def overridden_adapter(_name: str) -> CompiledAdapter:
         return replace(original, metadata=metadata)
 
     monkeypatch.setattr(pipeline, "get_adapter", overridden_adapter)
-    seed = load_dataset("EBA_Elevate302/eba_players_gp3_plus.csv", limit=1)[0]
+    seed = load_dataset("SAMPLE/sample_players.csv", limit=1)[0]
     payload = _score_request(
-        ScoreIn(adapter="eba.players", row=dict(seed, CUSTOM_ID="record-9", source_index=99))
+        ScoreIn(adapter="sample.players", row=dict(seed, CUSTOM_ID="record-9", source_index=99))
     )
     assert payload["results"][0]["source_index"] == 0
     assert payload["results"][0]["source_id"] == "record-9"
@@ -276,8 +274,8 @@ def test_openapi_and_serialized_contract_are_coordinated(monkeypatch: pytest.Mon
         response = client.post(
             "/v4/score",
             json={
-                "adapter": "eba.players",
-                "dataset": "EBA_Elevate302/eba_players_gp3_plus.csv",
+                "adapter": "sample.players",
+                "dataset": "SAMPLE/sample_players.csv",
                 "dataset_limit": 2,
                 "response_format": "compact",
             },
@@ -285,18 +283,16 @@ def test_openapi_and_serialized_contract_are_coordinated(monkeypatch: pytest.Mon
         assert response.status_code == 200
         assert "weights" in response.json()["shared"]
         assert all("weights" not in row for row in response.json()["results"])
-        legacy = client.post("/v4/score", json={"adapter": "eba.players", "rows": []}).json()
+        legacy = client.post("/v4/score", json={"adapter": "sample.players", "rows": []}).json()
         assert "response_format" not in legacy and "shared" not in legacy
 
 
 def test_json_encoding_savings_use_actual_responses() -> None:
-    legacy = _score_request(
-        ScoreIn(adapter="eba.players", dataset="EBA_Elevate302/eba_players_gp3_plus.csv")
-    )
+    legacy = _score_request(ScoreIn(adapter="sample.players", dataset="SAMPLE/sample_players.csv"))
     compact = _score_request(
         ScoreIn(
-            adapter="eba.players",
-            dataset="EBA_Elevate302/eba_players_gp3_plus.csv",
+            adapter="sample.players",
+            dataset="SAMPLE/sample_players.csv",
             response_format="compact",
         )
     )
@@ -322,22 +318,20 @@ def portable_fixture(value: Any) -> Any:
 @pytest.mark.parametrize(
     "name,dataset,expected",
     [
-        # This digest is the uploaded rc6 snapshot's output, verified before patching.
+        # Deterministic RC7 synthetic dataset output; no historical customer records.
         (
-            "eba.players",
-            "EBA_Elevate302/eba_players_gp3_plus.csv",
-            "b8dcba102c3cb11d2e4e2ef8ecf398ea795f99e94c6e945a8bb22954b10ecf88",
+            "sample.players",
+            "SAMPLE/sample_players.csv",
+            "0ce1addaf104e20f35919da8c2fce1f94973d6a9e470bcf8b0ee5d78b50eb4df",
         ),
         (
-            "eba.teams",
-            "EBA_Elevate302/eba_s1_teams.csv",
-            "91e553575aac699426c6f89640516f0c930c9ef1bc1adb876e4690ab33a81bca",
+            "sample.teams",
+            "SAMPLE/sample_teams.csv",
+            "e9041d0a72fb21a2b4c3f92c3ef48fbbd46d1f9b0e5415bde0877014c4438fff",
         ),
     ],
 )
-def test_rc6_corrected_formulas_full_output_is_stable(
-    name: str, dataset: str, expected: str
-) -> None:
+def test_rc7_synthetic_full_output_is_stable(name: str, dataset: str, expected: str) -> None:
     results = score(name, load_dataset(dataset), mode="batch", weights="pri")
     encoded = json.dumps(
         portable_fixture(results), sort_keys=True, separators=(",", ":"), allow_nan=False

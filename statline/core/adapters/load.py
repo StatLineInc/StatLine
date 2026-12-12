@@ -419,7 +419,7 @@ def _coerce_metadata(value: object, name: str) -> AdapterMetadata:
     if not 2 <= len(adapter_id) <= 64 or not _ADAPTER_ID_RE.fullmatch(adapter_id):
         raise ValueError(
             f"Adapter '{name}': metadata.id must be a 2–64 character "
-            "lowercase dotted identifier, such as 'eba.players'"
+            "lowercase dotted identifier, such as 'sample.players'"
         )
     if not version:
         raise ValueError(f"Adapter '{name}': metadata.version cannot be empty")

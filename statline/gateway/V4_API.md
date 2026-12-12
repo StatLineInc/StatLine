@@ -31,8 +31,8 @@ Enrolled-device operations use signed `X-SL-*` proof headers; CORS does not gran
 
 ```json
 {
-  "adapter": "eba.players",
-  "dataset": "EBA_Elevate302/eba_players_gp3_plus.csv",
+  "adapter": "sample.players",
+  "dataset": "SAMPLE/sample_players.csv",
   "weights": "pri",
   "response_format": "compact",
   "profiles": ["PRI"],
@@ -89,8 +89,8 @@ remain in surviving input order; sorting consumers retain the index.
 
 `source_id` is the value from `metadata.meta.source_id_field` when declared;
 otherwise the first declared adapter dimension is used. The adapter document
-exposes the resolved `source_id_field`. EBA player adapters choose `PLAYER`;
-EBA team adapters choose `TEAM`. Identifiers are optional, can repeat, and are
+exposes the resolved `source_id_field`. Sample player adapters choose `PLAYER`;
+Sample team adapters choose `TEAM`. Identifiers are optional, can repeat, and are
 not guaranteed globally unique. Missing identities are omitted. Mapped input
 can include the identity field explicitly.
 

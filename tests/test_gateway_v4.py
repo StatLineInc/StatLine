@@ -32,9 +32,9 @@ def test_gateway_catalog_hides_deprecated_adapters_and_paths() -> None:
 
 
 def test_gateway_score_profiles_are_explicit_and_lean() -> None:
-    rows = load_dataset("EBA_Elevate302/eba_s1_players", limit=4)
+    rows = load_dataset("SAMPLE/sample_players", limit=4)
     body = ScoreIn(
-        adapter="eba.players",
+        adapter="sample.players",
         rows=rows,
         profiles=["PRI"],
         output={

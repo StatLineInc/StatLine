@@ -117,9 +117,9 @@ def test_mixed_adapter_preserves_ordinary_affine() -> None:
             Path(__file__).resolve().parents[1]
             / "packs"
             / "basketball"
-            / "eba"
+            / "sample"
             / "players"
-            / "eba_players.yaml"
+            / "sample_players.yaml"
         )
     )
     prior = calculate_pri(

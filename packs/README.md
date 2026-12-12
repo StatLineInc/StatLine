@@ -26,17 +26,16 @@ packs/
 ```
 
 Existing shipped sources follow the same ownership layout under
-`basketball/eba/players`, `basketball/eba/teams`,
-`basketball/eba/e302`, `rocket-league/urrl/players`, etc.
+`basketball/sample/players`, `basketball/sample/teams`,
+`rocket-league/urrl/players`, etc.
 The former `statline/public/statpacks/packed` archive examples now live under
 `packs/` too; `statline/public.py` remains the public Python SDK and
 `portal/public/` remains the Next.js public static-assets directory.
 
 `list_datasets()` returns canonical paths such as
-`basketball/eba/data/players/EBA_Elevate302/eba_s1_players.csv`.
-Legacy names such as `EBA_Elevate302/eba_s1_players.csv` continue to resolve
-when unambiguous, preserving existing API calls, YAML metadata and external
-StatPack dataset names. Ambiguous short names raise errors. Workspace files
+`basketball/sample/data/players/SAMPLE/sample_players.csv`.
+Unambiguous shorter names such as `SAMPLE/sample_players.csv` continue to resolve
+when unambiguous, supporting portable YAML metadata and StatPack dataset names. Ambiguous short names raise errors. Workspace files
 are NEVER registered by name; load them by explicit YAML path.
 
 ## Fast iteration: edit → validate and manifest → deploy → share

@@ -80,7 +80,7 @@ def test_cors_is_present_on_auth_and_handled_error_responses(
         portal_client.post(
             path,
             headers={"Origin": "https://statline.dev"},
-            json={"adapter": "eba.players", "rows": []},
+            json={"adapter": "sample.players", "rows": []},
         )
         if path == "/v4/score"
         else portal_client.get(path, headers={"Origin": "https://statline.dev"})

@@ -32,9 +32,9 @@ def test_public_api_scores_demo_row() -> None:
     assert "scores" in result
 
 
-def test_public_api_scores_eba_batch() -> None:
-    adapter = load_adapter("eba_players")
-    rows = load_dataset("EBA_Elevate302/eba_s1_players")
+def test_public_api_scores_sample_batch() -> None:
+    adapter = load_adapter("sample_players")
+    rows = load_dataset("SAMPLE/sample_players")
 
     results = score(adapter, rows, mode="batch")
 
@@ -44,8 +44,8 @@ def test_public_api_scores_eba_batch() -> None:
 
 
 def test_string_adapter_and_batch_helper() -> None:
-    rows = load_dataset("EBA_Elevate302/eba_s1_teams")
-    results = score_batch("eba_teams", rows)
+    rows = load_dataset("SAMPLE/sample_teams")
+    results = score_batch("sample_teams", rows)
 
     assert len(results) == len(rows)
     assert "standings" in results[0]["scores"]
@@ -150,10 +150,10 @@ def test_deprecated_adapters_are_hidden_but_explicit_paths_still_work() -> None:
 
 
 def test_profile_selection_is_opt_in_and_preserves_primary_score() -> None:
-    rows = load_dataset("EBA_Elevate302/eba_s1_players", limit=8)
+    rows = load_dataset("SAMPLE/sample_players", limit=8)
 
-    full = score_batch("eba_players", rows)
-    primary_only = score_batch("eba_players", rows, profiles=["PRI"])
+    full = score_batch("sample_players", rows)
+    primary_only = score_batch("sample_players", rows, profiles=["PRI"])
 
     assert [item["pri"] for item in primary_only] == [item["pri"] for item in full]
     assert [item["pri_raw"] for item in primary_only] == [item["pri_raw"] for item in full]
@@ -162,10 +162,10 @@ def test_profile_selection_is_opt_in_and_preserves_primary_score() -> None:
 
 
 def test_lean_output_skips_disabled_diagnostics_without_changing_score() -> None:
-    rows = load_dataset("EBA_Elevate302/eba_s1_players", limit=8)
-    full = score_batch("eba_players", rows)
+    rows = load_dataset("SAMPLE/sample_players", limit=8)
+    full = score_batch("sample_players", rows)
     lean = score_batch(
-        "eba_players",
+        "sample_players",
         rows,
         profiles=["PRI"],
         output={

@@ -23,31 +23,31 @@ def test_org_data_catalog_ignores_workspace_and_pack_internal_datasets() -> None
     paths = list_datasets()
     assert paths and all("/data/" in f"/{name}/" for name in paths)
     assert not any("/workspace/" in name or "/dataset/" in name for name in paths)
-    canonical = resolve_dataset("basketball/eba/data/players/EBA_Elevate302/eba_s1_players.csv")
-    assert canonical == resolve_dataset("EBA_Elevate302/eba_s1_players.csv")
+    canonical = resolve_dataset("basketball/sample/data/players/SAMPLE/sample_players.csv")
+    assert canonical == resolve_dataset("SAMPLE/sample_players.csv")
     assert canonical.is_relative_to(dataset_root())
 
 
 def test_manifest_and_deploy_non_pairwise_preserve_workspace(tmp_path: Path) -> None:
-    source = ROOT / "packs/basketball/eba/players/eba_players.yaml"
+    source = ROOT / "packs/basketball/sample/players/sample_players.yaml"
     archive = manifest_statpack(source, tmp_path / "players.statpack")
     base = tmp_path / "packs"
-    workspace = base / "basketball/eba/workspace/players"
+    workspace = base / "basketball/sample/workspace/players"
     workspace.mkdir(parents=True)
     sentinel = workspace / "scratch.yaml"
     sentinel.write_text("intentionally unvalidated\n")
 
-    installed = deploy_statpack(archive, "basketball", "eba", "players", packs_root=base)
+    installed = deploy_statpack(archive, "basketball", "sample", "players", packs_root=base)
     assert (installed / "players.yaml").exists()
     assert (installed / "schema/sections/metrics.yaml").exists()
-    assert (base / "basketball/eba/players.statpack").is_file()
-    assert (base / "basketball/eba/data/players/EBA_Elevate302/eba_hybrid_s1_players.csv").is_file()
-    assert compile_adapter(load_spec(installed / "players.yaml")).key == "eba.players"
+    assert (base / "basketball/sample/players.statpack").is_file()
+    assert (base / "basketball/sample/data/players/SAMPLE/sample_players.csv").is_file()
+    assert compile_adapter(load_spec(installed / "players.yaml")).key == "sample.players"
     assert sentinel.read_text() == "intentionally unvalidated\n"
     with pytest.raises(FileExistsError):
-        deploy_statpack(archive, "basketball", "eba", "players", packs_root=base)
+        deploy_statpack(archive, "basketball", "sample", "players", packs_root=base)
     assert (
-        deploy_statpack(archive, "basketball", "eba", "players", overwrite=True, packs_root=base)
+        deploy_statpack(archive, "basketball", "sample", "players", overwrite=True, packs_root=base)
         == installed
     )
     assert sentinel.exists()

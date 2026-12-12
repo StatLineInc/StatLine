@@ -1,14 +1,15 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "statline"
 version = "4.0.0rc7"
-description = "StatLine — weighted player scoring, efficiency modeling, CLI + adapter tooling"
+description = "An adapter-driven analytics and scoring framework for statistical evaluation, performance modeling, and competitive ranking."
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
-license = { file = "LICENSE" }
+license = "LicenseRef-SIUL-O-1.0"
+license-files = ["LICENSE", "LICENSE-LEGACY-AGPL.md", "NOTICE.md", "statline/**/LICENSE", "statline/**/LICENSE-LEGACY-AGPL.md", "statline/**/NOTICE.md"]
 authors = [{ name = "StatLine, Inc." }]
 keywords = [
   "statline",
@@ -31,7 +32,6 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
-  "License :: OSI Approved :: GNU Affero General Public License v3",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
   "Topic :: Scientific/Engineering :: Information Analysis",
@@ -69,7 +69,6 @@ dependencies = [
 app = [
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
-  "httpx2>=2.0,<3.0",
   "textual>=8.0,<9.0",
 ]
 
@@ -100,9 +99,7 @@ gateway = [
 all = [
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
-  "httpx2>=2.0,<3.0",
   "textual>=8.0,<9.0",
-
   "cryptography>=42.0,<47.0",
   "pydantic>=2.6,<3.0",
   "fastapi>=0.110,<1.0",
@@ -190,9 +187,9 @@ slapi = "statline.app.runner.main:main"
 
 [project.urls]
 Homepage = "https://statline.dev"
-Repository = "https://github.com/amillolive/StatLine"
-Issues = "https://github.com/amillolive/StatLine/issues"
-Legal = "https://github.com/amillolive/StatLine/tree/main/legal"
+Repository = "https://github.com/StatLineInc/StatLine"
+Issues = "https://github.com/StatLineInc/StatLine/issues"
+Legal = "https://github.com/StatLineInc/StatLine/tree/main/legal"
 
 # ===================================================================
 # Tooling
@@ -201,7 +198,9 @@ Legal = "https://github.com/amillolive/StatLine/tree/main/legal"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-src = ["statline", "tests"]
+src = ["statline", "scripts", "tests"]
+respect-gitignore = true
+force-exclude = true
 
 [tool.ruff.lint]
 extend-select = ["I"]
@@ -236,6 +235,7 @@ module = [
 ignore_missing_imports = true
 
 [tool.pyright]
+pythonVersion = "3.10"
 typeCheckingMode = "strict"
 stubPath = "typings"
 reportMissingTypeStubs = "none"
@@ -260,9 +260,25 @@ exclude = [
   "integrations/**/node_modules/**",
 ]
 
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["."]
+reportUnknownVariableType = "warning"
+reportUnknownMemberType = "warning"
+reportUnknownArgumentType = "warning"
+reportUnknownParameterType = "warning"
+
+[[tool.pyright.executionEnvironments]]
+root = "."
+
 [tool.pytest.ini_options]
-addopts = "-ra"
+addopts = "-ra --strict-config --strict-markers"
 testpaths = ["tests"]
+
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+
+xfail_strict = true
 
 [tool.coverage.run]
 branch = true
@@ -296,9 +312,8 @@ include = [
   "statline/**/*.json",
   "packs/**/*.yaml",
   "packs/**/*.yml",
-  "packs/**/*.yaml",
-  "packs/**/*.yml",
   "packs/**/*.csv",
+  "packs/**/*.statpack",
 ]
 
 exclude = [
@@ -314,6 +329,7 @@ exclude = [
 
   "statline/log/**",
   "statline/secrets/**",
+  "**/workspace/**",
   "**/.keys.json",
   "**/.env",
   "**/.env.*",
@@ -340,27 +356,25 @@ packages = ["statline"]
 [tool.hatch.build.targets.wheel.force-include]
 "statline/RELEASE" = "statline/RELEASE"
 "assets/statpack-icon-main.png" = "statline/assets/statpack-icon-main.png"
-"packs/basketball/eba/e302/E302.players.yaml" = "statline/packs/basketball/eba/e302/E302.players.yaml"
-"packs/basketball/eba/players/eba_players.yaml" = "statline/packs/basketball/eba/players/eba_players.yaml"
-"packs/basketball/eba/teams/eba_teams.yaml" = "statline/packs/basketball/eba/teams/eba_teams.yaml"
+"packs/basketball/sample/data/players/SAMPLE/sample_players.csv" = "statline/packs/basketball/sample/data/players/SAMPLE/sample_players.csv"
+"packs/basketball/sample/data/teams/SAMPLE/sample_teams.csv" = "statline/packs/basketball/sample/data/teams/SAMPLE/sample_teams.csv"
+"packs/basketball/sample/players/sample_players.statpack" = "statline/packs/basketball/sample/players/sample_players.statpack"
+"packs/basketball/sample/players/sample_players.yaml" = "statline/packs/basketball/sample/players/sample_players.yaml"
+"packs/basketball/sample/teams/sample_teams.statpack" = "statline/packs/basketball/sample/teams/sample_teams.statpack"
+"packs/basketball/sample/teams/sample_teams.yaml" = "statline/packs/basketball/sample/teams/sample_teams.yaml"
+"packs/examples/demo/data/sample/DEMO/demo.csv" = "statline/packs/examples/demo/data/sample/DEMO/demo.csv"
+"packs/examples/native-elo/elo/elo.yaml" = "statline/packs/examples/native-elo/elo/elo.yaml"
+"packs/examples/native-elo/elo/inputs/next-match.statpack" = "statline/packs/examples/native-elo/elo/inputs/next-match.statpack"
+"packs/examples/native-elo/elo/inputs/previous-match.statpack" = "statline/packs/examples/native-elo/elo/inputs/previous-match.statpack"
+"packs/examples/native-elo/elo.statpack" = "statline/packs/examples/native-elo/elo.statpack"
+"packs/examples/native-elo/pairwise/native-elo.statpack" = "statline/packs/examples/native-elo/pairwise/native-elo.statpack"
+"packs/other/dba/data/players/DBA/dba_s0.csv" = "statline/packs/other/dba/data/players/DBA/dba_s0.csv"
 "packs/retired/demo.yaml" = "statline/packs/retired/demo.yaml"
 "packs/retired/example.yaml" = "statline/packs/retired/example.yaml"
 "packs/retired/valorant.yaml" = "statline/packs/retired/valorant.yaml"
-"packs/rocket-league/urrl/players/urrl.players.yaml" = "statline/packs/rocket-league/urrl/players/urrl.players.yaml"
-"packs/basketball/eba/players/eba_players.statpack" = "statline/packs/basketball/eba/players/eba_players.statpack"
-"packs/basketball/eba/teams/eba_teams.statpack" = "statline/packs/basketball/eba/teams/eba_teams.statpack"
-"packs/examples/native-elo/pairwise/native-elo.statpack" = "statline/packs/examples/native-elo/pairwise/native-elo.statpack"
-"packs/rocket-league/urrl/players/urrl.players.statpack" = "statline/packs/rocket-league/urrl/players/urrl.players.statpack"
-"packs/basketball/eba/data/e302/EBA_Elevate302/e302.s1.players.csv" = "statline/packs/basketball/eba/data/e302/EBA_Elevate302/e302.s1.players.csv"
-"packs/basketball/eba/data/players/EBA_Elevate302/eba_hybrid_s1_players.csv" = "statline/packs/basketball/eba/data/players/EBA_Elevate302/eba_hybrid_s1_players.csv"
-"packs/basketball/eba/data/players/EBA_Elevate302/eba_players_gp3_plus.csv" = "statline/packs/basketball/eba/data/players/EBA_Elevate302/eba_players_gp3_plus.csv"
-"packs/basketball/eba/data/players/EBA_Elevate302/eba_s1_players.csv" = "statline/packs/basketball/eba/data/players/EBA_Elevate302/eba_s1_players.csv"
-"packs/basketball/eba/data/players/EBA_Elevate302/statline-players(1).csv" = "statline/packs/basketball/eba/data/players/EBA_Elevate302/statline-players(1).csv"
-"packs/basketball/eba/data/teams/EBA_Elevate302/eba_hybrid_s1_teams.csv" = "statline/packs/basketball/eba/data/teams/EBA_Elevate302/eba_hybrid_s1_teams.csv"
-"packs/basketball/eba/data/teams/EBA_Elevate302/eba_s1_teams.csv" = "statline/packs/basketball/eba/data/teams/EBA_Elevate302/eba_s1_teams.csv"
-"packs/examples/demo/data/sample/DEMO/demo.csv" = "statline/packs/examples/demo/data/sample/DEMO/demo.csv"
-"packs/other/dba/data/players/DBA/dba_s0.csv" = "statline/packs/other/dba/data/players/DBA/dba_s0.csv"
 "packs/rocket-league/urrl/data/players/URRL/S20/RB/FINAL.csv" = "statline/packs/rocket-league/urrl/data/players/URRL/S20/RB/FINAL.csv"
+"packs/rocket-league/urrl/players/urrl.players.statpack" = "statline/packs/rocket-league/urrl/players/urrl.players.statpack"
+"packs/rocket-league/urrl/players/urrl.players.yaml" = "statline/packs/rocket-league/urrl/players/urrl.players.yaml"
 
 [tool.hatch.build.targets.sdist]
 
@@ -374,10 +388,19 @@ include = [
   "statline/**/*.json",
   "packs/**/*.yaml",
   "packs/**/*.yml",
-  "packs/**/*.yaml",
-  "packs/**/*.yml",
   "packs/**/*.csv",
   "packs/**/*.statpack",
+  "packs/**/*.py",
+  "packs/**/*.json",
+  "packs/**/*.md",
+  "examples/**/*.yaml",
+  "examples/**/*.csv",
+  "examples/**/*.json",
+  "examples/**/*.statpack",
+  "examples/**/*.md",
+  "statline/**/LICENSE",
+  "statline/**/LICENSE-LEGACY-AGPL.md",
+  "statline/**/NOTICE.md",
 
   "tests/**/*.py",
   "scripts/**/*.py",
@@ -391,10 +414,15 @@ include = [
   "HOWTO.md",
   "ARCHITECTURE.md",
   "LICENSE",
+  "LICENSE-LEGACY-AGPL.md",
+  "NOTICE.md",
   "CLA.md",
   "TRADEMARK_POLICY.md",
   "legal/**/*.md",
   "mypy.ini",
+  "mypy-core.ini",
+  "mypy-nice.ini",
+  "uv.lock",
   "pyproject.toml",
 ]
 
@@ -411,6 +439,7 @@ exclude = [
 
   "statline/log/**",
   "statline/secrets/**",
+  "**/workspace/**",
   "**/.keys.json",
   "**/.env",
   "**/.env.*",

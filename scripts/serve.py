@@ -158,7 +158,7 @@ def main() -> int:
     parser.add_argument(
         "--refresh",
         action="store_true",
-        help="Regenerate verified API, catalog and EBA snapshots before building and launching.",
+        help="Regenerate verified API, catalog and Sample snapshots before building and launching.",
     )
     parser.add_argument(
         "--refresh-only",

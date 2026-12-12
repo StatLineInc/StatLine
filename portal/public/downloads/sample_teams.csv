@@ -1,0 +1,13 @@
+TEAM,CONFERENCE,GP,WIN,LOSS,PF,PA,DIFF,STREAK,STREAK_SIGN,FFW,FFL
+Sample Team 01,Western,12,3,9,1080,1200,-120,1,-1,0,0
+Sample Team 02,Eastern,13,4,9,1183,1287,-104,2,1,0,0
+Sample Team 03,Western,14,5,9,1288,1372,-84,3,-1,0,0
+Sample Team 04,Eastern,15,6,9,1395,1455,-60,1,1,0,0
+Sample Team 05,Western,12,7,5,1128,1152,-24,2,-1,0,0
+Sample Team 06,Eastern,13,8,5,1235,1235,0,3,1,0,0
+Sample Team 07,Western,14,9,5,1344,1316,28,1,-1,0,0
+Sample Team 08,Eastern,15,10,5,1455,1395,60,2,1,0,0
+Sample Team 09,Western,12,11,1,1176,1104,72,3,-1,0,0
+Sample Team 10,Eastern,13,3,10,1287,1183,104,1,1,0,0
+Sample Team 11,Western,14,4,10,1400,1260,140,2,-1,0,0
+Sample Team 12,Eastern,15,5,10,1515,1335,180,3,1,0,0

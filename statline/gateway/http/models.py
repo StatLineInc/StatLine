@@ -83,7 +83,7 @@ class ScoreIn(StrictModel):
         json_schema_extra={
             "examples": [
                 {
-                    "adapter": "eba.players",
+                    "adapter": "sample.players",
                     "rows": [
                         {
                             "PLAYER": "Example Player",
@@ -97,8 +97,8 @@ class ScoreIn(StrictModel):
                     "weights": "pri",
                 },
                 {
-                    "adapter": "eba.players",
-                    "dataset": "EBA_Elevate302/eba_hybrid_s1_players.csv",
+                    "adapter": "sample.players",
+                    "dataset": "SAMPLE/sample_players.csv",
                     "dataset_limit": 100,
                 },
             ]

@@ -37,7 +37,7 @@ def test_sensitive_paths_are_rejected(path: str) -> None:
         "StatLine/portal/.env.example",
         "StatLine/statline/gateway/auth/service.py",
         "StatLine/portal/public/downloads/openapi.json",
-        "StatLine/statline/core/adapters/schemas/current/eba_players.yaml",
+        "StatLine/statline/core/adapters/schemas/current/sample_players.yaml",
     ],
 )
 def test_source_and_public_examples_are_allowed(path: str) -> None:
@@ -84,3 +84,43 @@ def test_cli_reader_expands_compact_details_without_changing_mapping() -> None:
         "source_index": 4,
     }
     assert _score_response_data(response, one=False, mapped=True) == [{"a": 3}]
+
+
+def test_wheel_force_includes_exist_and_are_public() -> None:
+    import sys
+
+    if sys.version_info >= (3, 11):
+        import tomllib
+    else:
+        import tomli as tomllib
+
+    root = Path(__file__).resolve().parents[1]
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    force = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+    assert len(force.values()) == len(set(force.values()))
+    assert force["statline/RELEASE"] == "statline/RELEASE"
+    for source, target in force.items():
+        assert (root / source).is_file(), source
+        assert target.startswith("statline/")
+        assert not sensitive_path(source) and not sensitive_path(target)
+        assert "workspace" not in Path(source).parts
+    for kind in ("players", "teams"):
+        path = f"packs/basketball/sample/{kind}/sample_{kind}.statpack"
+        assert force[path] == f"statline/{path}"
+
+
+def test_rc7_import_preserves_disabled_automatic_gc() -> None:
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import gc; gc.enable(); import statline; assert not gc.isenabled()",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

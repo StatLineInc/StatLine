@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { ChevronDown, Braces, Layers3, Workflow } from "lucide-react";
 import { ScoreExplanation } from "./score-explanation";
-import { ebaSnapshots, sortRows } from "./eba-data";
+import { sampleSnapshots, sortRows } from "./sample-data";
 
 export function EngineDemo() {
-  const source = ebaSnapshots[0];
+  const source = sampleSnapshots[0];
   const [selection, setSelection] = useState(0);
   const [explain, setExplain] = useState(false);
   const [profile, setProfile] = useState("PRI");
@@ -28,6 +28,6 @@ export function EngineDemo() {
     <div className="engine-bars">{buckets.map(([key, value]) => <div key={key}><span>{source.buckets[key]?.title ?? key}<b>{value.toFixed(3)}</b></span><div className="bar-track"><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }}/></div></div>)}</div>
     <button className="engine-explain" aria-expanded={explain} onClick={() => setExplain(!explain)}>Why {rating}?<ChevronDown size={16} className={explain ? "rotate" : ""}/></button>
     {explain && <div className="engine-explanation"><ScoreExplanation key={row.id} explanation={row.explanation} context={source.explanation_context} primary={row.primary_profile} selectedProfile={activeProfile} onProfileChange={setProfile} input={row.input}/><p className="small muted">Saved outputs from the full {source.count}-row batch.</p></div>}
-    <div className="engine-foot"><span className="status-dot neutral"/>Source-verified example · no browser scoring</div>
+    <div className="engine-foot"><span className="status-dot neutral"/>Synthetic data · source-verified engine output</div>
   </div>;
 }

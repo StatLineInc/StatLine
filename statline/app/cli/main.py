@@ -298,7 +298,7 @@ def _local_adapter_names() -> list[str]:
     except Exception as e:
         _log_note(BUG_NOTES, f"[local_adapter_names] error: {e!r}")
         # Keep deprecated adapters out of visible fallback surfaces.
-        return ["eba.players"]
+        return ["sample.players"]
 
 
 def _fallback_banner(reason: str) -> None:
@@ -4131,7 +4131,7 @@ def adapter_sniff_cmd(
     else:
         # The packaged sniff helper only considers require_any_headers in this rc;
         # the CLI handles both require_any_headers and require_all_headers so
-        # adapters like eba_players/valorant are discoverable from real CSVs.
+        # adapters like sample_players/valorant are discoverable from real CSVs.
         matches: list[str] = []
         hset = {str(h).strip().lower() for h in header_list if str(h).strip()}
         for name in _local_adapter_names():

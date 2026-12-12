@@ -96,9 +96,9 @@ def resolve_scoring_target(
 
     Supported forms:
 
-        statline score --adapter eba.players
+        statline score --adapter sample.players
         statline score path/to/file.csv
-        statline score --adapter eba.players path/to/file.csv
+        statline score --adapter sample.players path/to/file.csv
 
     An explicit adapter is authoritative. An explicit dataset is authoritative.
     Missing values are inferred from adapter metadata in either direction.

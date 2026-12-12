@@ -7,6 +7,7 @@ import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from typing import Literal
 
 # Running `python scripts/build_release.py` puts scripts/ rather than the
 # repository root on sys.path. Support that entry point and module execution.
@@ -26,6 +27,8 @@ DIRECTORIES = {
     "installer",
     ".github",
     "deployment",
+    "packs",
+    "examples",
 }
 ROOT_FILES = {
     ".gitignore",
@@ -33,6 +36,10 @@ ROOT_FILES = {
     "HOWTO.md",
     "ARCHITECTURE.md",
     "LICENSE",
+    "LICENSE-LEGACY-AGPL.md",
+    "NOTICE.md",
+    "package.json",
+    "pnpm-lock.yaml",
     "CLA.md",
     "TRADEMARK_POLICY.md",
     "pyproject.toml",
@@ -55,6 +62,7 @@ BUILD_DIRECTORIES = {
     ".hypothesis",
     "reports",
     "test-results",
+    "workspace",
 }
 
 
@@ -92,15 +100,16 @@ def main() -> int:
         parser.error("Build the portal first.")
     paths = release_files(source)
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.suffix == ".tar":
-        with tarfile.open(target, "w") as archive:
+    if target.suffix == ".tar" or target.name.endswith(".tar.gz"):
+        mode: Literal["w:gz", "w"] = "w:gz" if target.name.endswith(".tar.gz") else "w"
+        with tarfile.open(target, mode) as archive:
             for path in paths:
                 item = tarfile.TarInfo("StatLine/" + path.relative_to(source).as_posix())
                 item.size = path.stat().st_size
                 item.mode = 0o755 if path.suffix == ".sh" else 0o644
                 with path.open("rb") as content:
                     archive.addfile(item, content)
-    else:
+    elif target.suffix == ".zip":
         with zipfile.ZipFile(
             target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
         ) as zip_archive:
@@ -112,6 +121,8 @@ def main() -> int:
                 zip_item.compress_type = zipfile.ZIP_DEFLATED
                 zip_item.external_attr = (0o100755 if path.suffix == ".sh" else 0o100644) << 16
                 zip_archive.writestr(zip_item, path.read_bytes())
+    else:
+        parser.error("Use a .zip, .tar, or .tar.gz extension.")
     problems = scan_archive(target)
     if problems:
         target.unlink()

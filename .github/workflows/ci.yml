@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "next"]
+    branches: ["main", "next", "dev"]
     tags: ["v*"]
   pull_request:
     types: ["opened", "synchronize", "reopened"]
@@ -85,7 +85,7 @@ jobs:
         run: uv venv --python 3.14
 
       - name: Install dev dependencies
-        run: uv pip install -e ".[dev]"
+        run: uv sync --locked --extra dev
 
       - name: Mypy core
         run: uv run --no-sync python -m mypy --config-file mypy-core.ini statline scripts tests
@@ -401,21 +401,21 @@ jobs:
 
           adapters = list_adapters()
           assert adapters, "No adapters discovered"
-          assert "eba.players" in adapters, (
-              f"eba.players adapter missing; got {adapters!r}"
+          assert "sample.players" in adapters, (
+              f"sample.players adapter missing; got {adapters!r}"
           )
 
           # Discovery returns canonical paths, not legacy aliases.
           datasets = list_datasets()
-          dataset_name = "basketball/eba/data/players/EBA_Elevate302/eba_s1_players.csv"
+          dataset_name = "basketball/sample/data/players/SAMPLE/sample_players.csv"
           assert dataset_name in datasets, (
               f"{dataset_name} missing; got {datasets!r}"
           )
 
-          adapter = load_adapter("eba.players")
+          adapter = load_adapter("sample.players")
           row = load_dataset(dataset_name, limit=1)[0]
-          legacy_row = load_dataset("EBA_Elevate302/eba_s1_players", limit=1)[0]
-          assert row == legacy_row, "Legacy EBA dataset alias no longer resolves correctly"
+          legacy_row = load_dataset("SAMPLE/sample_players", limit=1)[0]
+          assert row == legacy_row, "Legacy Sample dataset alias no longer resolves correctly"
           result = score_row(adapter, row)
 
           assert isinstance(result["pri"], int), result
@@ -485,13 +485,13 @@ jobs:
           SYNC_TOKEN: ${{ secrets.STATLINE_COMPONENT_SYNC_TOKEN }}
         run: |
           git remote add core \
-            "https://x-access-token:${SYNC_TOKEN}@github.com/amillolive/StatLine-core.git"
+            "https://x-access-token:${SYNC_TOKEN}@github.com/StatLineInc/StatLine-core.git"
           git remote add app \
-            "https://x-access-token:${SYNC_TOKEN}@github.com/amillolive/StatLine-app.git"
+            "https://x-access-token:${SYNC_TOKEN}@github.com/StatLineInc/StatLine-app.git"
           git remote add gateway \
-            "https://x-access-token:${SYNC_TOKEN}@github.com/amillolive/StatLine-gateway.git"
+            "https://x-access-token:${SYNC_TOKEN}@github.com/StatLineInc/StatLine-gateway.git"
           git remote add portal \
-            "https://x-access-token:${SYNC_TOKEN}@github.com/amillolive/StatLine-portal.git"
+            "https://x-access-token:${SYNC_TOKEN}@github.com/StatLineInc/StatLine-portal.git"
 
       - name: Sync component mirrors
         run: |

@@ -271,7 +271,7 @@ def test_rc6_install_extras_are_canonical() -> None:
     all_extra = extra_body("all")
     dev = extra_body("dev")
 
-    app_dependencies = ("typer", "click", "httpx2", "textual")
+    app_dependencies = ("typer", "click", "textual")
     gateway_dependencies = ("cryptography", "pydantic", "fastapi", "uvicorn")
 
     for dependency in app_dependencies:
@@ -294,4 +294,4 @@ def test_moved_modules_resolve_package_paths() -> None:
     assert LOG_DIR.parent == ROOT / "statline"
 
     adapters = list_adapters()
-    assert "eba.players" in adapters
+    assert "sample.players" in adapters

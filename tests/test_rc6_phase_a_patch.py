@@ -44,13 +44,13 @@ def test_yaml_codec_is_safe_and_supports_python_fallback(monkeypatch: pytest.Mon
 def test_reverse_catalog_resolves_adapter_metadata_aliases() -> None:
     catalog = dataset_catalog()
     targets = {entry["path"]: entry["adapters"] for entry in catalog["datasets"]}
-    selected = "basketball/eba/data/players/EBA_Elevate302/eba_hybrid_s1_players.csv"
-    assert set(targets[selected]) == {"e302.players", "eba.players"}
+    selected = "basketball/sample/data/players/SAMPLE/sample_players.csv"
+    assert set(targets[selected]) == {"sample.players"}
     report = inspect_dataset(selected)
-    assert report["ambiguous"] is True
-    assert report["declared_match_count"] == 2
+    assert report["ambiguous"] is False
+    assert report["declared_match_count"] == 1
     assert "PLAYER" in report["headers"]
-    assert inspect_adapter("eba.players")["resolved_dataset"] == selected
+    assert inspect_adapter("sample.players")["resolved_dataset"] == selected
 
 
 def test_dataset_inspection_rejects_unpackaged_path(tmp_path: Path) -> None:
@@ -132,7 +132,7 @@ def test_api_styled_docs_preserve_native_authorize() -> None:
 
 def test_inspection_api_still_requires_userbase_scope() -> None:
     with TestClient(app) as client:
-        response = client.get("/v4/inspect/dataset", params={"dataset": "eba_s1_players.csv"})
+        response = client.get("/v4/inspect/dataset", params={"dataset": "sample_players.csv"})
         assert response.status_code == 401
 
 

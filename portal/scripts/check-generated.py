@@ -42,7 +42,7 @@ def main() -> int:
     assert spec["x-statline-snapshot"]["source_sha256"] == actual
     assert spec["info"]["version"] == product["engine_version"]
     assert "response_format" in spec["components"]["schemas"]["ScoreIn"]["properties"]
-    for name in ("eba-players-results.json", "eba-teams-results.json"):
+    for name in ("sample-players-results.json", "sample-teams-results.json"):
         bundle = json.loads((portal / "public/downloads" / name).read_text())
         assert bundle["source_sha256"] == actual
         response = bundle["api_response"]

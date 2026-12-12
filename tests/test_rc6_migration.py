@@ -41,10 +41,10 @@ def test_pack_discovery_excludes_workspace_and_retired_but_direct_paths_work(
     assert load_spec(ROOT / "packs/retired/demo.yaml").metadata.id
     workspace = tmp_path / "custom.yaml"
     workspace.write_text(
-        (ROOT / "packs/basketball/eba/teams/eba_teams.yaml").read_text(encoding="utf-8"),
+        (ROOT / "packs/basketball/sample/teams/sample_teams.yaml").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
-    assert compile_adapter(load_spec(workspace)).key == "eba.teams"
+    assert compile_adapter(load_spec(workspace)).key == "sample.teams"
 
 
 def test_bad_adapter_formula_is_rejected_at_compilation() -> None:
@@ -52,7 +52,7 @@ def test_bad_adapter_formula_is_rejected_at_compilation() -> None:
 
     from statline.core.types.adapters import SourceSpec
 
-    spec = load_spec("eba.teams")
+    spec = load_spec("sample.teams")
     invalid_metric = replace(spec.metrics[0], source=SourceSpec(kind="expr", expr="(1+2"))
     bad = replace(spec, metrics=[invalid_metric, *spec.metrics[1:]])
     with pytest.raises(ValueError, match="Invalid adapter expression"):

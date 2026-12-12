@@ -136,8 +136,8 @@ def score(
     """Score raw StatLine data using a compact SDK-style API.
 
     Examples:
-        adapter = load_adapter("eba_players")
-        data = load_dataset("EBA_Elevate302/eba_s1_players")
+        adapter = load_adapter("sample_players")
+        data = load_dataset("SAMPLE/sample_players")
         results = score(adapter, data, mode="batch")
 
         one = score("demo", {"ppg": 20, "apg": 6}, mode="row")

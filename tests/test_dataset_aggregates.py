@@ -28,9 +28,9 @@ def test_dataset_aggregates_accept_any_header_case_insensitively() -> None:
     assert _compile_expr('dataset_count("player")')(context, 0.0) == _approx(2.0)
 
 
-def test_eba_rel_gp_tracks_65_percent_of_batch_max_gp() -> None:
+def test_sample_rel_gp_tracks_65_percent_of_batch_max_gp() -> None:
     mapped = map_batch(
-        "eba.players",
+        "sample.players",
         [{"GP": 3}, {"GP": 8}, {"GP": 11}],
     )
 
@@ -39,9 +39,9 @@ def test_eba_rel_gp_tracks_65_percent_of_batch_max_gp() -> None:
     assert mapped[2]["rel_gp"] == _approx(1.0)
 
 
-def test_eba_rel_gp_moves_when_batch_max_gp_moves() -> None:
+def test_sample_rel_gp_moves_when_batch_max_gp_moves() -> None:
     mapped = map_batch(
-        "eba.players",
+        "sample.players",
         [{"GP": 7}, {"GP": 12}],
     )
 
@@ -52,7 +52,7 @@ def test_eba_rel_gp_moves_when_batch_max_gp_moves() -> None:
 def test_compiled_adapter_declares_only_used_dataset_aggregates() -> None:
     from statline import load_adapter
 
-    adapter = load_adapter("eba.players")
+    adapter = load_adapter("sample.players")
 
     assert adapter.dataset_requirements == (("max", "gp"),)
 

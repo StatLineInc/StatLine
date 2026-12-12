@@ -21,7 +21,10 @@ def safe_load(stream: str | bytes) -> Any:
 
 def safe_dump(data: Any, **options: Any) -> str:
     """Serialize YAML with the matching safe dumper (and consistent defaults)."""
-    encoded = cast(object, yaml.dump(data, Dumper=SAFE_DUMPER, **options))
+    encoded = cast(
+        object,
+        yaml.dump(data, Dumper=SAFE_DUMPER, **options),  # pyright: ignore[reportUnknownMemberType]
+    )
     if not isinstance(encoded, str):
         raise TypeError("Safe YAML dumper did not return a string")
     return encoded

@@ -21,16 +21,16 @@ from statline.core.statpacks.runtime import run_statpack
 from typer.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[1]
-EBA_PLAYERS = ROOT / "packs" / "basketball" / "eba" / "players" / "eba_players.yaml"
+SAMPLE_PLAYERS = ROOT / "packs" / "basketball" / "sample" / "players" / "sample_players.yaml"
 
 
 def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
-    pack = manifest_statpack(EBA_PLAYERS, tmp_path / "eba_players.statpack")
+    pack = manifest_statpack(SAMPLE_PLAYERS, tmp_path / "sample_players.statpack")
     info = inspect_statpack(pack)
 
-    assert info["metadata"]["id"] == "eba.players"
+    assert info["metadata"]["id"] == "sample.players"
     assert info["runnable"] is True
-    assert "EBA_Elevate302/eba_hybrid_s1_players.csv" in info["datasets"]
+    assert "SAMPLE/sample_players.csv" in info["datasets"]
     assert info["sections"] == sorted(info["sections"])
 
     source = unpack_statpack(pack, tmp_path / "source")
@@ -40,7 +40,9 @@ def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
     assert "AUTO-GENERATED RUNTIME ADAPTER — DO NOT EDIT DIRECTLY" in text
     assert f"# Version: {info['metadata']['version']}" in text
 
-    assert load_spec(rendered).metadata.id == load_spec(EBA_PLAYERS).metadata.id == "eba.players"
+    assert (
+        load_spec(rendered).metadata.id == load_spec(SAMPLE_PLAYERS).metadata.id == "sample.players"
+    )
 
     stdout = io.StringIO()
     stderr = io.StringIO()
@@ -59,12 +61,12 @@ def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
 
 
 def test_edited_source_directory_can_be_repacked(tmp_path: Path) -> None:
-    pack = manifest_statpack(EBA_PLAYERS, tmp_path / "initial.statpack")
+    pack = manifest_statpack(SAMPLE_PLAYERS, tmp_path / "initial.statpack")
     source = unpack_statpack(pack, tmp_path / "editable")
     metadata = source / "metadata.yaml"
     metadata.write_text(
         metadata.read_text(encoding="utf-8").replace(
-            "title: EBA/Elevate302 Players", "title: Edited Players"
+            "title: Synthetic Basketball Players", "title: Edited Players"
         ),
         encoding="utf-8",
     )
@@ -92,7 +94,17 @@ def test_cli_scores_dotted_adapter_id_and_exposes_statpack_commands() -> None:
     runner = CliRunner()
     score = runner.invoke(
         app,
-        ["--mode", "local", "score", "--adapter", "eba.players", "--limit", "1", "--fmt", "json"],
+        [
+            "--mode",
+            "local",
+            "score",
+            "--adapter",
+            "sample.players",
+            "--limit",
+            "1",
+            "--fmt",
+            "json",
+        ],
     )
     help_result = runner.invoke(app, ["--mode", "local", "statpack", "--help"])
 
