@@ -2836,8 +2836,6 @@ all = [
     { name = "cryptography" },
     { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "fastapi", version = "0.168.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "httpx2", version = "2.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pydantic" },
     { name = "textual" },
     { name = "typer", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -2847,8 +2845,6 @@ all = [
 ]
 app = [
     { name = "click" },
-    { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "httpx2", version = "2.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "textual" },
     { name = "typer", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "typer", version = "0.29.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -2911,8 +2907,6 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'gateway'", specifier = ">=0.110,<1.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27,<1.0" },
     { name = "httpx2", specifier = ">=2.0,<3.0" },
-    { name = "httpx2", marker = "extra == 'all'", specifier = ">=2.0,<3.0" },
-    { name = "httpx2", marker = "extra == 'app'", specifier = ">=2.0,<3.0" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.0,<3.0" },
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.100,<7.0" },
     { name = "mkdocs-material", marker = "extra == 'dev'", specifier = ">=9.5,<10.0" },
