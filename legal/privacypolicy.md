@@ -1,6 +1,6 @@
 # 2) Privacy Policy
 
-**Who we are.** StatLine LLC provides analytics software and APIs (SLAPI). Contact: **[support@statline.dev](mailto:support@statline.dev)**.
+**Who we are.** StatLine, Inc. provides analytics software and APIs (SLAPI). Contact: **[support@statline.dev](mailto:support@statline.dev)**.
 
 ## A. What We Collect
 
