@@ -1,7 +1,8 @@
 # statline/core/adapters/hooks.py
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Protocol, runtime_checkable
+from collections.abc import Iterable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -15,11 +16,11 @@ class AdapterHooks(Protocol):
     # Called before mapping expressions run; may mutate/augment the raw row.
     # Return the (possibly) modified row. Implementations should return a new dict or
     # the same object if unchanged.
-    def pre_map(self, row: Dict[str, Any]) -> Dict[str, Any]: ...  # pragma: no cover
+    def pre_map(self, row: dict[str, Any]) -> dict[str, Any]: ...  # pragma: no cover
 
     # Called after mapping → metrics; may add derived metrics or fixups.
     # Should return a metrics dict containing only numeric values.
-    def post_map(self, metrics: Dict[str, float]) -> Dict[str, float]: ...  # pragma: no cover
+    def post_map(self, metrics: dict[str, float]) -> dict[str, float]: ...  # pragma: no cover
 
     # Optional format sniffing (e.g., CSV headers) to help pick the right adapter.
     # Return True if this hook "recognizes" the schema.
@@ -29,10 +30,10 @@ class AdapterHooks(Protocol):
 class NoOpHooks:
     """Default no-op implementation used when an adapter doesn't provide hooks."""
 
-    def pre_map(self, row: Dict[str, Any]) -> Dict[str, Any]:
+    def pre_map(self, row: dict[str, Any]) -> dict[str, Any]:
         return row
 
-    def post_map(self, metrics: Dict[str, float]) -> Dict[str, float]:
+    def post_map(self, metrics: dict[str, float]) -> dict[str, float]:
         return metrics
 
     def sniff(self, headers: Iterable[str]) -> bool:
@@ -40,7 +41,7 @@ class NoOpHooks:
 
 
 # Simple registry for hook modules keyed by adapter key.
-_HOOKS: Dict[str, AdapterHooks] = {}
+_HOOKS: dict[str, AdapterHooks] = {}
 
 
 def register(key: str, hooks: AdapterHooks) -> None:
@@ -53,7 +54,7 @@ def get(key: str) -> AdapterHooks:
     return _HOOKS.get(key.lower(), NoOpHooks())
 
 
-def available() -> Dict[str, AdapterHooks]:
+def available() -> dict[str, AdapterHooks]:
     """Return a shallow copy of the current registry (useful for diagnostics/tests)."""
     return dict(_HOOKS)
 
@@ -63,4 +64,4 @@ def clear() -> None:
     _HOOKS.clear()
 
 
-__all__ = ["AdapterHooks", "NoOpHooks", "register", "get", "available", "clear"]
+__all__ = ["AdapterHooks", "NoOpHooks", "available", "clear", "get", "register"]

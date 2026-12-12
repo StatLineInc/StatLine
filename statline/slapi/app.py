@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional, Sequence, TypeAlias
+from typing import Annotated, Any, TypeAlias
 
 try:
     from fastapi import FastAPI, HTTPException
@@ -78,7 +79,7 @@ def _calculate_pri_mapped_single(
     row: Mapping[str, Any],
     adapter: Any,
     **kwargs: Any,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Score one already-mapped metric row with the canonical v3 scorer."""
     result = _calculate_pri(dict(row), adapter=adapter, **kwargs)
     if not isinstance(result, Mapping):  # pyright: ignore[reportUnnecessaryIsInstance]
@@ -90,7 +91,7 @@ def _calculate_pri_mapped_batch(
     rows: Sequence[Mapping[str, Any]],
     adapter: Any,
     **kwargs: Any,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Score already-mapped metric rows with the canonical v3 scorer."""
     result = _calculate_pri([dict(r) for r in rows], adapter=adapter, **kwargs)
     if isinstance(result, Mapping):
@@ -98,9 +99,9 @@ def _calculate_pri_mapped_batch(
     return [dict(r) for r in result]
 
 
-def _sorted_unique(items: Sequence[Any]) -> List[str]:
+def _sorted_unique(items: Sequence[Any]) -> list[str]:
     seen: set[str] = set()
-    out: List[str] = []
+    out: list[str] = []
     for item in items:
         text = str(item).strip()
         if text and text not in seen:
@@ -109,11 +110,12 @@ def _sorted_unique(items: Sequence[Any]) -> List[str]:
     return out
 
 
-def _expr_identifiers(expr: Any) -> List[str]:
+def _expr_identifiers(expr: Any) -> list[str]:
     """Return variable-like identifiers referenced by a safe adapter expression."""
     try:
         tree = ast.parse(str(expr), mode="eval")
-    except Exception:
+    # Expected expression parsing failures.
+    except (SyntaxError, ValueError, TypeError, RecursionError):
         return []
 
     called: set[str] = set()
@@ -126,9 +128,9 @@ def _expr_identifiers(expr: Any) -> List[str]:
     return sorted(n for n in names if n not in called)
 
 
-def _declared_metric_keys(adapter: str) -> List[str]:
+def _declared_metric_keys(adapter: str) -> list[str]:
     spec = _load_spec(adapter)
-    keys: List[str] = []
+    keys: list[str] = []
     for metric in getattr(spec, "metrics", []) or []:
         key = getattr(metric, "key", None)
         if key:
@@ -140,9 +142,9 @@ def _declared_metric_keys(adapter: str) -> List[str]:
     return _sorted_unique(keys)
 
 
-def _mapper_metric_like_keys(adapter: str) -> List[str]:
+def _mapper_metric_like_keys(adapter: str) -> list[str]:
     adp = _load_adapter(adapter)
-    keys: List[str] = []
+    keys: list[str] = []
     for collection_name in ("metrics", "efficiency"):
         for item in getattr(adp, collection_name, []) or []:
             key = getattr(item, "key", None)
@@ -151,9 +153,9 @@ def _mapper_metric_like_keys(adapter: str) -> List[str]:
     return _sorted_unique(keys)
 
 
-def _infer_input_keys(adapter: str) -> List[str]:
+def _infer_input_keys(adapter: str) -> list[str]:
     spec = _load_spec(adapter)
-    keys: List[str] = []
+    keys: list[str] = []
     for metric in getattr(spec, "metrics", []) or []:
         source = getattr(metric, "source", None)
         field = getattr(source, "field", None) if source is not None else None
@@ -162,7 +164,7 @@ def _infer_input_keys(adapter: str) -> List[str]:
             keys.append(str(field))
         elif expr:
             keys.extend(_expr_identifiers(expr))
-    for dim_key in (getattr(spec, "dimensions", {}) or {}).keys():
+    for dim_key in getattr(spec, "dimensions", {}) or {}:
         keys.append(str(dim_key))
     for flt in (getattr(spec, "filters", {}) or {}).values():
         field = getattr(flt, "field", None)
@@ -171,19 +173,19 @@ def _infer_input_keys(adapter: str) -> List[str]:
     return _sorted_unique(keys)
 
 
-def _mapper_keys(adapter: str) -> List[str]:
+def _mapper_keys(adapter: str) -> list[str]:
     return _mapper_metric_like_keys(adapter) or _declared_metric_keys(adapter)
 
 
-def _dimension_options(spec: Any) -> Dict[str, List[str]]:
-    out: Dict[str, List[str]] = {}
+def _dimension_options(spec: Any) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
     for key, dim in (getattr(spec, "dimensions", {}) or {}).items():
         out[str(key)] = _sorted_unique(list(getattr(dim, "values", ()) or ()))
     return out
 
 
-def _filter_metadata(spec: Any) -> Dict[str, Any]:
-    out: Dict[str, Any] = {}
+def _filter_metadata(spec: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
     for key, flt in (getattr(spec, "filters", {}) or {}).items():
         out[str(key)] = {
             "type": getattr(flt, "type", "metric"),
@@ -199,7 +201,7 @@ def _filter_metadata(spec: Any) -> Dict[str, Any]:
 # Versioning
 # =============================================================================
 
-API_VERSION = "3.0.0"
+API_VERSION = "3.0.1"
 
 # Scope names (expanded/validated in auth.py; app.py only gates)
 SCOPE_USERBASE = "userbase"
@@ -241,7 +243,7 @@ app: FastAPI = FastAPI(
 AuthDep = Annotated[Principal, Depends(require_principal)]
 
 # Device-only dependency for issuance endpoints (device-proof only)
-DeviceRow: TypeAlias = Dict[str, Any]
+DeviceRow: TypeAlias = dict[str, Any]
 DeviceRowDep = Annotated[DeviceRow, Depends(require_device)]
 
 
@@ -265,25 +267,25 @@ def require_scope(scope: str) -> Callable[[Principal], Principal]:
 
 class ApiKeyRequestIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    owner: Optional[str] = None
-    scopes: Optional[Sequence[str]] = None
-    ttl_days: Optional[int] = 30
+    owner: str | None = None
+    scopes: Sequence[str] | None = None
+    ttl_days: int | None = 30
 
 
 class ApiKeyRequestDecisionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decided_by: str = "dev"
-    note: Optional[str] = None
-    scopes: Optional[Sequence[str]] = None  # optional scope narrowing at approval
+    note: str | None = None
+    scopes: Sequence[str] | None = None  # optional scope narrowing at approval
 
 
 class EnrollIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reg_token: str
     user: str
-    email: Optional[str] = None
+    email: str | None = None
     device_pub_b64: str
-    meta: Optional[Dict[str, Any]] = None
+    meta: dict[str, Any] | None = None
 
 
 # =============================================================================
@@ -322,10 +324,11 @@ admin_router = APIRouter(
 # =============================================================================
 
 
-def _safe_devkey_fp() -> Optional[str]:
+def _safe_devkey_fp() -> str | None:
     try:
         return devkey_fingerprint()
-    except Exception:
+    # Preserve unavailable fingerprint result if optional key inspection fails.
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -335,13 +338,13 @@ def _safe_devkey_fp() -> Optional[str]:
 
 
 @admin_router.post("/devkey/init")  # pyright: ignore[reportUnknownMemberType]
-def admin_devkey_init(overwrite: bool = False) -> Dict[str, Any]:
+def admin_devkey_init(overwrite: bool = False) -> dict[str, Any]:
     """Generate DEVKEY + DEVKEY.pub files on this host (ADMIN)."""
     return admin_generate_devkey_files(overwrite=overwrite)
 
 
 @admin_router.get("/devkey")  # pyright: ignore[reportUnknownMemberType]
-def admin_devkey_info() -> Dict[str, Any]:
+def admin_devkey_info() -> dict[str, Any]:
     """Return current DEVKEY fingerprint (ADMIN)."""
     return {"fingerprint": _safe_devkey_fp()}
 
@@ -349,9 +352,9 @@ def admin_devkey_info() -> Dict[str, Any]:
 @admin_router.post("/mint-regtoken")  # pyright: ignore[reportUnknownMemberType]
 def admin_mint_reg(
     org: str,
-    scopes: Optional[List[str]] = None,
-    ttl_days: Optional[int] = 14,
-) -> Dict[str, Any]:
+    scopes: list[str] | None = None,
+    ttl_days: int | None = 14,
+) -> dict[str, Any]:
     """Mint a one-time enrollment token (reg_...) signed by DEVKEY (ADMIN)."""
     eff_scopes = scopes or [SCOPE_USERBASE]
     tok = admin_mint_regtoken(org=org, scopes=eff_scopes, ttl_days=ttl_days)
@@ -359,17 +362,17 @@ def admin_mint_reg(
 
 
 @admin_router.post("/regtoken/inspect")  # pyright: ignore[reportUnknownMemberType]
-def admin_regtoken_inspect(token: str) -> Dict[str, Any]:
+def admin_regtoken_inspect(token: str) -> dict[str, Any]:
     return {"payload": inspect_regtoken(token)}
 
 
 @admin_router.get("/enrollments")  # pyright: ignore[reportUnknownMemberType]
-def admin_enrollments(status: str = "PENDING") -> Dict[str, Any]:
+def admin_enrollments(status: str = "PENDING") -> dict[str, Any]:
     return {"enrollments": admin_list_enrollments(status=status)}
 
 
 @admin_router.get("/enrollments/{request_id}")  # pyright: ignore[reportUnknownMemberType]
-def admin_enrollment_get(request_id: str) -> Dict[str, Any]:
+def admin_enrollment_get(request_id: str) -> dict[str, Any]:
     r = get_enrollment_request(request_id)
     if r is None:
         raise HTTPException(404, "not found")
@@ -380,8 +383,8 @@ def admin_enrollment_get(request_id: str) -> Dict[str, Any]:
 def admin_enroll_approve(
     request_id: str,
     decided_by: str = "dev",
-    note: Optional[str] = None,
-) -> Dict[str, bool]:
+    note: str | None = None,
+) -> dict[str, bool]:
     return {
         "ok": admin_approve_enrollment(
             request_id=request_id, decided_by=decided_by, decision_note=note
@@ -393,8 +396,8 @@ def admin_enroll_approve(
 def admin_enroll_deny(
     request_id: str,
     decided_by: str = "dev",
-    note: Optional[str] = None,
-) -> Dict[str, bool]:
+    note: str | None = None,
+) -> dict[str, bool]:
     return {
         "ok": admin_deny_enrollment(
             request_id=request_id, decided_by=decided_by, decision_note=note
@@ -403,12 +406,12 @@ def admin_enroll_deny(
 
 
 @admin_router.get("/apikey-requests")  # pyright: ignore[reportUnknownMemberType]
-def admin_apikey_requests(status: str = "PENDING", org: Optional[str] = None) -> Dict[str, Any]:
+def admin_apikey_requests(status: str = "PENDING", org: str | None = None) -> dict[str, Any]:
     return {"requests": admin_list_apikey_requests(status=status, org=org)}
 
 
 @admin_router.post("/apikey-requests/{request_id}/approve")  # pyright: ignore[reportUnknownMemberType]
-def admin_apikey_request_approve(request_id: str, body: ApiKeyRequestDecisionIn) -> Dict[str, bool]:
+def admin_apikey_request_approve(request_id: str, body: ApiKeyRequestDecisionIn) -> dict[str, bool]:
     ok = admin_approve_apikey_request(
         request_id=request_id,
         decided_by=body.decided_by,
@@ -419,7 +422,7 @@ def admin_apikey_request_approve(request_id: str, body: ApiKeyRequestDecisionIn)
 
 
 @admin_router.post("/apikey-requests/{request_id}/deny")  # pyright: ignore[reportUnknownMemberType]
-def admin_apikey_request_deny(request_id: str, body: ApiKeyRequestDecisionIn) -> Dict[str, bool]:
+def admin_apikey_request_deny(request_id: str, body: ApiKeyRequestDecisionIn) -> dict[str, bool]:
     ok = admin_deny_apikey_request(
         request_id=request_id,
         decided_by=body.decided_by,
@@ -430,24 +433,26 @@ def admin_apikey_request_deny(request_id: str, body: ApiKeyRequestDecisionIn) ->
 
 # (Optional) Debug endpoints are ADMIN-only in V3
 @admin_router.get("/debug/core-adapters")  # pyright: ignore[reportUnknownMemberType]
-def debug_core_adapters() -> Dict[str, Any]:
+def debug_core_adapters() -> dict[str, Any]:
     base = Path(__file__).resolve().parents[1] / "core" / "adapters" / "defs"
-    names: List[str] = []
+    names: list[str] = []
     try:
         for p in sorted(base.glob("*.y*ml")):
             names.append(p.stem)
         return {"defs_dir": str(base), "adapters": names}
-    except Exception as e:
+    # Preserve diagnostic endpoint error response contract.
+    except Exception as e:  # noqa: BLE001
         return {"defs_dir": str(base), "error": str(e)}
 
 
 @admin_router.get("/debug/registry-list")  # pyright: ignore[reportUnknownMemberType]
-def debug_registry_list() -> Dict[str, Any]:
+def debug_registry_list() -> dict[str, Any]:
     from statline.core.adapters import list_names
 
     try:
         return {"adapters": list_names()}
-    except Exception as e:
+    # Preserve diagnostic endpoint error response contract.
+    except Exception as e:  # noqa: BLE001
         return {"error": str(e)}
 
 
@@ -457,29 +462,27 @@ def debug_registry_list() -> Dict[str, Any]:
 
 
 @mod_router.post("/devices/{device_id}/revoke")  # pyright: ignore[reportUnknownMemberType]
-def mod_device_revoke(device_id: str, note: Optional[str] = None) -> Dict[str, bool]:
+def mod_device_revoke(device_id: str, note: str | None = None) -> dict[str, bool]:
     return {"ok": admin_revoke_device(device_id=device_id, note=note)}
 
 
 @mod_router.get("/apikeys")  # pyright: ignore[reportUnknownMemberType]
-def mod_apikeys(org: Optional[str] = None) -> Dict[str, Any]:
+def mod_apikeys(org: str | None = None) -> dict[str, Any]:
     return {"keys": admin_list_apikeys(org=org)}
 
 
 @mod_router.post("/apikeys/{prefix}/access")  # pyright: ignore[reportUnknownMemberType]
-def mod_apikey_access(prefix: str, value: bool) -> Dict[str, bool]:
+def mod_apikey_access(prefix: str, value: bool) -> dict[str, bool]:
     return {"ok": admin_set_apikey_access(prefix8=prefix, value=value)}
 
 
 @mod_router.delete("/apikeys/{prefix}")  # pyright: ignore[reportUnknownMemberType]
-def mod_apikey_revoke(prefix: str) -> Dict[str, bool]:
+def mod_apikey_revoke(prefix: str) -> dict[str, bool]:
     return {"ok": admin_revoke_apikey(prefix8=prefix)}
 
 
 @mod_router.get("/audit")  # pyright: ignore[reportUnknownMemberType]
-def mod_audit(
-    limit: int = 200, event: Optional[str] = None, org: Optional[str] = None
-) -> Dict[str, Any]:
+def mod_audit(limit: int = 200, event: str | None = None, org: str | None = None) -> dict[str, Any]:
     return {"audit": admin_list_audit(limit=limit, event=event, org=org)}
 
 
@@ -489,7 +492,7 @@ def mod_audit(
 
 
 @auth_router.post("/enroll")  # pyright: ignore[reportUnknownMemberType]
-def enroll(body: EnrollIn) -> Dict[str, Any]:
+def enroll(body: EnrollIn) -> dict[str, Any]:
     """
     Redeem a reg_ token ONCE, creating a PENDING enrollment request.
     ADMIN must approve before device becomes ACTIVE.
@@ -504,13 +507,13 @@ def enroll(body: EnrollIn) -> Dict[str, Any]:
 
 
 @auth_router.get("/device")  # pyright: ignore[reportUnknownMemberType]
-def device_info(device: DeviceRowDep) -> Dict[str, Any]:
+def device_info(device: DeviceRowDep) -> dict[str, Any]:
     """Device-proof only sanity check: returns the server-side device record."""
     return {"device": device}
 
 
 @auth_router.post("/apikey-requests")  # pyright: ignore[reportUnknownMemberType]
-def apikey_request(body: ApiKeyRequestIn, device: DeviceRowDep) -> Dict[str, Any]:
+def apikey_request(body: ApiKeyRequestIn, device: DeviceRowDep) -> dict[str, Any]:
     """
     Create a PENDING api key request for this ACTIVE device (device-proof only).
     ADMIN must approve before the request can be claimed.
@@ -525,29 +528,29 @@ def apikey_request(body: ApiKeyRequestIn, device: DeviceRowDep) -> Dict[str, Any
 
 
 @auth_router.get("/apikey-requests")  # pyright: ignore[reportUnknownMemberType]
-def apikey_requests(device: DeviceRowDep) -> Dict[str, Any]:
+def apikey_requests(device: DeviceRowDep) -> dict[str, Any]:
     return {"requests": list_apikey_requests_for_device(str(device["device_id"]))}
 
 
 @auth_router.post("/apikey-requests/{request_id}/claim")  # pyright: ignore[reportUnknownMemberType]
-def apikey_claim(request_id: str, device: DeviceRowDep) -> Dict[str, Any]:
+def apikey_claim(request_id: str, device: DeviceRowDep) -> dict[str, Any]:
     """Claim an APPROVED request (mints api_ token exactly once)."""
     token, rec = claim_apikey_request(request_id=request_id, device_id=str(device["device_id"]))
     return {"token": token, "record": rec}
 
 
 @auth_router.get("/apikeys")  # pyright: ignore[reportUnknownMemberType]
-def apikeys(device: DeviceRowDep) -> Dict[str, Any]:
+def apikeys(device: DeviceRowDep) -> dict[str, Any]:
     return {"keys": list_apikeys_for_device(str(device["device_id"]))}
 
 
 @auth_router.delete("/apikeys/{prefix}")  # pyright: ignore[reportUnknownMemberType]
-def apikey_revoke(prefix: str, device: DeviceRowDep) -> Dict[str, bool]:
+def apikey_revoke(prefix: str, device: DeviceRowDep) -> dict[str, bool]:
     return {"ok": revoke_apikey_for_device(str(device["device_id"]), prefix)}
 
 
 @auth_router.get("/whoami")  # pyright: ignore[reportUnknownMemberType]
-def whoami(auth: AuthDep) -> Dict[str, Any]:
+def whoami(auth: AuthDep) -> dict[str, Any]:
     # This is full auth (device + api key), so CLI can introspect capabilities.
     return {
         "org": auth.org,
@@ -564,12 +567,12 @@ def whoami(auth: AuthDep) -> Dict[str, Any]:
 
 
 @app.get("/")  # pyright: ignore[reportUnknownMemberType]
-def root() -> Dict[str, Any]:
+def root() -> dict[str, Any]:
     return {"name": "StatLine API", "version": API_VERSION}
 
 
 @app.get("/v3/health")  # pyright: ignore[reportUnknownMemberType]
-def health() -> Dict[str, Any]:
+def health() -> dict[str, Any]:
     # Intentionally do NOT expose devkey fingerprint in public health.
     return {"ok": True, "version": API_VERSION}
 
@@ -580,20 +583,21 @@ def health() -> Dict[str, Any]:
 
 
 @api_router.get("/datasets")  # pyright: ignore[reportUnknownMemberType]
-def list_datasets() -> Dict[str, Any]:
+def list_datasets() -> dict[str, Any]:
     base = Path(__file__).resolve().parents[1] / "data" / "stats"  # statline/data/stats
-    names: List[str] = []
+    names: list[str] = []
     try:
         if base.exists():
             for p in sorted(base.rglob("*.csv")):
                 names.append(str(p.relative_to(base)))
-    except Exception:
+    # Best-effort filesystem discovery; retain partial results.
+    except (OSError, ValueError):
         pass
     return {"datasets": names}
 
 
 @api_router.get("/adapters")  # pyright: ignore[reportUnknownMemberType]
-def list_adapters(fast: bool = False) -> Dict[str, List[str]]:
+def list_adapters(fast: bool = False) -> dict[str, list[str]]:
     if fast:
         return {"adapters": _list_yaml() or list(_list_names())}
 
@@ -601,27 +605,28 @@ def list_adapters(fast: bool = False) -> Dict[str, List[str]]:
         names = _adapters_available() or list(_list_names())
         if names:
             return {"adapters": names}
-    except Exception:
+    # Preserve fallback to YAML adapter discovery.
+    except Exception:  # noqa: BLE001, S110
         pass
 
     return {"adapters": _list_yaml()}
 
 
 @api_router.get("/adapter/{adapter}/weights")  # pyright: ignore[reportUnknownMemberType]
-def adapter_weights(adapter: str) -> Dict[str, Dict[str, Dict[str, float]]]:
+def adapter_weights(adapter: str) -> dict[str, dict[str, dict[str, float]]]:
     spec = _load_spec(adapter)
-    out: Dict[str, Dict[str, float]] = {}
+    out: dict[str, dict[str, float]] = {}
     for preset, bw in spec.weights.items():
-        inner: Dict[str, float] = {str(k): float(v) for k, v in bw.items()}
+        inner: dict[str, float] = {str(k): float(v) for k, v in bw.items()}
         out[str(preset)] = inner
     return {"weights": out}
 
 
 @api_router.get("/adapter/{adapter}/metric-keys")  # pyright: ignore[reportUnknownMemberType]
-def adapter_metric_keys(adapter: str) -> Dict[str, List[str]]:
+def adapter_metric_keys(adapter: str) -> dict[str, list[str]]:
     spec = _load_spec(adapter)
     seen: set[str] = set()
-    keys: List[str] = []
+    keys: list[str] = []
     for m in spec.metrics:
         if m.key and m.key not in seen:
             seen.add(m.key)
@@ -630,22 +635,22 @@ def adapter_metric_keys(adapter: str) -> Dict[str, List[str]]:
 
 
 @api_router.post("/adapters/sniff")  # pyright: ignore[reportUnknownMemberType]
-def sniff_adapters(body: SniffIn) -> Dict[str, List[str]]:
+def sniff_adapters(body: SniffIn) -> dict[str, list[str]]:
     return {"adapters": _sniff_adapters(body.headers)}
 
 
 @api_router.get("/adapter/{adapter}/metric-keys/probe")  # pyright: ignore[reportUnknownMemberType]
-def adapter_metric_keys_probe(adapter: str) -> Dict[str, List[str]]:
+def adapter_metric_keys_probe(adapter: str) -> dict[str, list[str]]:
     return {"keys": _mapper_keys(adapter)}
 
 
 @api_router.get("/adapter/{adapter}/inputs")  # pyright: ignore[reportUnknownMemberType]
-def adapter_inputs(adapter: str) -> Dict[str, List[str]]:
+def adapter_inputs(adapter: str) -> dict[str, list[str]]:
     return {"inputs": _infer_input_keys(adapter)}
 
 
 @api_router.get("/adapter/{adapter}/prompt-keys")  # pyright: ignore[reportUnknownMemberType]
-def adapter_prompt_keys(adapter: str) -> Dict[str, List[str]]:
+def adapter_prompt_keys(adapter: str) -> dict[str, list[str]]:
     keys = (
         _infer_input_keys(adapter)
         or _mapper_metric_like_keys(adapter)
@@ -655,24 +660,24 @@ def adapter_prompt_keys(adapter: str) -> Dict[str, List[str]]:
 
 
 @api_router.get("/adapter/{adapter}/inputs/raw")  # pyright: ignore[reportUnknownMemberType]
-def adapter_raw_inputs(adapter: str) -> Dict[str, List[str]]:
+def adapter_raw_inputs(adapter: str) -> dict[str, list[str]]:
     return {"keys": _infer_input_keys(adapter)}
 
 
 @api_router.get("/adapter/{adapter}/dimensions")  # pyright: ignore[reportUnknownMemberType]
-def adapter_dimensions(adapter: str) -> Dict[str, Dict[str, List[str]]]:
+def adapter_dimensions(adapter: str) -> dict[str, dict[str, list[str]]]:
     spec = _load_spec(adapter)
     return {"dimensions": _dimension_options(spec)}
 
 
 @api_router.get("/adapter/{adapter}/filters")  # pyright: ignore[reportUnknownMemberType]
-def adapter_filters(adapter: str) -> Dict[str, Any]:
+def adapter_filters(adapter: str) -> dict[str, Any]:
     spec = _load_spec(adapter)
     return {"filters": _filter_metadata(spec), "keys": list(_filter_metadata(spec).keys())}
 
 
 @api_router.get("/adapter/{adapter}/traits")  # pyright: ignore[reportUnknownMemberType]
-def adapter_traits(adapter: str) -> Dict[str, Any]:
+def adapter_traits(adapter: str) -> dict[str, Any]:
     spec = _load_spec(adapter)
     return {
         "key": getattr(spec, "key", adapter),
@@ -695,29 +700,30 @@ def adapter_traits(adapter: str) -> Dict[str, Any]:
 # =============================================================================
 
 
-def _map_row_with_adapter(adapter_key: str, adp: Any, row: Mapping[str, Any]) -> Dict[str, float]:
+def _map_row_with_adapter(adapter_key: str, adp: Any, row: Mapping[str, Any]) -> dict[str, float]:
     mapped = _safe_map_raw(adp, row)
-    safe: Dict[str, float] = {}
+    safe: dict[str, float] = {}
     for k, v in mapped.items():
         try:
             safe[str(k)] = float(v) if v is not None else 0.0
-        except Exception:
+        # Preserve numeric fallback for arbitrary input objects.
+        except Exception:  # noqa: BLE001
             safe[str(k)] = 0.0
     return safe
 
 
-def _map_row(adapter_key: str, row: Mapping[str, Any]) -> Dict[str, float]:
+def _map_row(adapter_key: str, row: Mapping[str, Any]) -> dict[str, float]:
     adp = _load_adapter(adapter_key)
     return _map_row_with_adapter(adapter_key, adp, row)
 
 
 @api_router.post("/map/row")  # pyright: ignore[reportUnknownMemberType]
-def map_row(body: MapRowIn) -> Dict[str, float]:
+def map_row(body: MapRowIn) -> dict[str, float]:
     return _map_row(body.adapter, body.row)
 
 
 @api_router.post("/map/batch")  # pyright: ignore[reportUnknownMemberType]
-def map_batch(body: MapBatchIn) -> List[Dict[str, float]]:
+def map_batch(body: MapBatchIn) -> list[dict[str, float]]:
     adp = _load_adapter(body.adapter)
     return [_map_row_with_adapter(body.adapter, adp, r) for r in body.rows]
 
@@ -728,7 +734,7 @@ def map_batch(body: MapBatchIn) -> List[Dict[str, float]]:
 
 
 @api_router.post("/score/row")  # pyright: ignore[reportUnknownMemberType]
-def score_row(body: ScoreRowIn) -> Dict[str, Any]:
+def score_row(body: ScoreRowIn) -> dict[str, Any]:
     weights_in = body.weights if body.weights is not None else body.weights_override
     req = ScoreRowRequest(
         adapter=body.adapter,
@@ -744,7 +750,7 @@ def score_row(body: ScoreRowIn) -> Dict[str, Any]:
 
 
 @api_router.post("/score/batch")  # pyright: ignore[reportUnknownMemberType]
-def score_batch(body: ScoreBatchIn) -> List[Dict[str, Any]]:
+def score_batch(body: ScoreBatchIn) -> list[dict[str, Any]]:
     weights_in = body.weights if body.weights is not None else body.weights_override
     req = ScoreBatchRequest(
         adapter=body.adapter,
@@ -765,7 +771,7 @@ def score_batch(body: ScoreBatchIn) -> List[Dict[str, Any]]:
 
 
 @api_router.post("/calc/pri")  # pyright: ignore[reportUnknownMemberType]
-def calc_pri_single(body: PriSingleIn) -> Dict[str, Any]:
+def calc_pri_single(body: PriSingleIn) -> dict[str, Any]:
     """
     MAPPED metrics in -> PRI details dict out.
     (This is NOT the README raw-row API.)
@@ -789,7 +795,7 @@ def calc_pri_single(body: PriSingleIn) -> Dict[str, Any]:
 
 
 @api_router.post("/calc/pri/batch")  # pyright: ignore[reportUnknownMemberType]
-def calc_pri_batch(body: PriBatchIn) -> List[Dict[str, Any]]:
+def calc_pri_batch(body: PriBatchIn) -> list[dict[str, Any]]:
     """
     MAPPED rows in -> PRI details list out.
     caps_mode="clamps" forces per-row clamps context (single-row behavior).
@@ -832,7 +838,7 @@ def calc_pri_batch(body: PriBatchIn) -> List[Dict[str, Any]]:
 
 
 @api_router.post("/pri/row")  # pyright: ignore[reportUnknownMemberType]
-def pri_row(body: ScoreRowIn) -> Dict[str, Any]:
+def pri_row(body: ScoreRowIn) -> dict[str, Any]:
     """
     RAW row in -> maps via adapter -> PRI details out.
     This combines /v3/map/row + /v3/calc/pri into one call.
@@ -860,7 +866,7 @@ def pri_row(body: ScoreRowIn) -> Dict[str, Any]:
 
 
 @api_router.post("/pri/batch")  # pyright: ignore[reportUnknownMemberType]
-def pri_batch(body: ScoreBatchIn, caps_mode: str = "batch") -> List[Dict[str, Any]]:
+def pri_batch(body: ScoreBatchIn, caps_mode: str = "batch") -> list[dict[str, Any]]:
     """
     RAW rows in -> maps via adapter -> PRI details list out.
     caps_mode:
@@ -909,27 +915,29 @@ def pri_batch(body: ScoreBatchIn, caps_mode: str = "batch") -> List[Dict[str, An
 
 
 @api_router.get("/adapter/{adapter}/spec")  # pyright: ignore[reportUnknownMemberType]
-def adapter_spec(adapter: str) -> Dict[str, Any]:
+def adapter_spec(adapter: str) -> dict[str, Any]:
     """
     Thin, JSON-safe peek at an adapter spec.
     (Avoids returning raw objects that may not be serializable.)
     """
     spec = _load_spec(adapter)
 
-    weights: Dict[str, Dict[str, float]] = {}
+    weights: dict[str, dict[str, float]] = {}
     for preset, bw in spec.weights.items():
         weights[str(preset)] = {str(k): float(v) for k, v in bw.items()}
 
-    buckets: List[str] = []
+    buckets: list[str] = []
     try:
         buckets = list(getattr(spec, "buckets", {}).keys())
-    except Exception:
+    # Preserve optional adapter metadata fallback for heterogeneous specs.
+    except Exception:  # noqa: BLE001
         buckets = []
 
-    metrics: List[str] = []
+    metrics: list[str] = []
     try:
         metrics = [str(m.key) for m in spec.metrics if getattr(m, "key", None)]
-    except Exception:
+    # Preserve optional adapter metadata fallback for heterogeneous specs.
+    except Exception:  # noqa: BLE001
         metrics = []
 
     return {

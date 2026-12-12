@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import ast
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Callable, Optional, SupportsFloat, SupportsIndex, TypeAlias, cast
+from typing import SupportsFloat, SupportsIndex, TypeAlias, cast
 
 from .hooks import get as get_hooks
 from .types import (
@@ -35,7 +35,8 @@ def _finite(x: float, default: float = 0.0) -> float:
     """
     try:
         xf = float(x)
-    except Exception:
+    # Preserve the numeric conversion fallback contract.
+    except Exception:  # noqa: BLE001
         return default
     return xf if math.isfinite(xf) else default
 
@@ -52,14 +53,15 @@ def _num(v: object) -> float:
 
         # attempt float conversion for float-convertible objects
         return _finite(float(cast(_ConvertibleToFloat, v)))
-    except Exception:
+    # Custom numeric conversion methods may raise arbitrary exceptions.
+    except Exception:  # noqa: BLE001
         return 0.0
 
 
 def _eval_expr(expr: str, ctx: Mapping[str, object]) -> float:
     try:
         tree = ast.parse(expr, mode="eval")
-    except Exception:
+    except (SyntaxError, ValueError, TypeError, RecursionError):
         return 0.0
 
     def _ev(node: ast.AST) -> float:
@@ -123,7 +125,7 @@ def _compute_source(row: Mapping[str, object], src: SourceSpec) -> float:
     raise ValueError(f"Unsupported source kind: {src.kind}")
 
 
-def _apply_transform(x: float, spec: Optional[TransformSpec], ctx: Mapping[str, object]) -> float:
+def _apply_transform(x: float, spec: TransformSpec | None, ctx: Mapping[str, object]) -> float:
     if spec is None:
         return x
 
@@ -155,7 +157,8 @@ def _apply_transform(x: float, spec: Optional[TransformSpec], ctx: Mapping[str, 
         nd = int(_num(p.get("ndigits", 0)))
         try:
             return float(round(x, nd))
-        except Exception:
+        # Preserve the unrounded value if the transform fails.
+        except Exception:  # noqa: BLE001
             return x
 
     if spec.kind == "custom":
@@ -165,7 +168,7 @@ def _apply_transform(x: float, spec: Optional[TransformSpec], ctx: Mapping[str, 
             return x * _num(p.get("scale", 1.0)) + _num(p.get("offset", 0.0))
         if name == "capped_linear":
             cap = _num(p.get("cap", x))
-            return x if x <= cap else cap
+            return min(x, cap)
         if name == "minmax":
             lo = _num(p.get("lo", x))
             hi = _num(p.get("hi", x))

@@ -12,12 +12,13 @@ an explicit filesystem path for user-provided CSV files.
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Union
+from typing import Any
 
-Row = Dict[str, Any]
-Rows = List[Row]
-PathLike = Union[str, Path]
+Row = dict[str, Any]
+Rows = list[Row]
+PathLike = str | Path
 
 _DATASET_ROOT = Path(__file__).resolve().parent / "data" / "stats"
 
@@ -27,7 +28,7 @@ def dataset_root() -> Path:
     return _DATASET_ROOT
 
 
-def list_datasets(*, root: Optional[PathLike] = None) -> List[str]:
+def list_datasets(*, root: PathLike | None = None) -> list[str]:
     """Return bundled/local CSV dataset names relative to the dataset root.
 
     Examples:
@@ -39,7 +40,7 @@ def list_datasets(*, root: Optional[PathLike] = None) -> List[str]:
     return sorted(p.relative_to(base).as_posix() for p in base.rglob("*.csv") if p.is_file())
 
 
-def _candidate_dataset_paths(name: str, *, root: Optional[PathLike] = None) -> List[Path]:
+def _candidate_dataset_paths(name: str, *, root: PathLike | None = None) -> list[Path]:
     base = Path(root) if root is not None else _DATASET_ROOT
     raw = str(name or "").strip()
     if not raw:
@@ -49,7 +50,7 @@ def _candidate_dataset_paths(name: str, *, root: Optional[PathLike] = None) -> L
     if explicit.exists():
         return [explicit]
 
-    candidates: List[Path] = []
+    candidates: list[Path] = []
     rel = Path(raw)
     candidates.append(base / rel)
     if rel.suffix.lower() != ".csv":
@@ -64,7 +65,7 @@ def _candidate_dataset_paths(name: str, *, root: Optional[PathLike] = None) -> L
             candidates.append(item)
 
     seen: set[Path] = set()
-    out: List[Path] = []
+    out: list[Path] = []
     for p in candidates:
         rp = p.resolve() if p.exists() else p
         if rp in seen:
@@ -75,7 +76,7 @@ def _candidate_dataset_paths(name: str, *, root: Optional[PathLike] = None) -> L
     return out
 
 
-def resolve_dataset(name: str, *, root: Optional[PathLike] = None) -> Path:
+def resolve_dataset(name: str, *, root: PathLike | None = None) -> Path:
     """Resolve a dataset name, relative path, stem, or explicit CSV path."""
     matches = _candidate_dataset_paths(name, root=root)
     if len(matches) == 1:
@@ -101,7 +102,7 @@ def _coerce_cell(value: str, *, coerce_numbers: bool, strip_cells: bool) -> Any:
             return int(x)
         if any(ch.isdigit() for ch in x):
             return float(x)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return x
     return x
 
@@ -109,8 +110,8 @@ def _coerce_cell(value: str, *, coerce_numbers: bool, strip_cells: bool) -> Any:
 def iter_dataset(
     name: PathLike,
     *,
-    root: Optional[PathLike] = None,
-    limit: Optional[int] = None,
+    root: PathLike | None = None,
+    limit: int | None = None,
     coerce_numbers: bool = True,
     strip_cells: bool = True,
     encoding: str = "utf-8-sig",
@@ -124,15 +125,13 @@ def iter_dataset(
     path = resolve_dataset(str(name), root=root)
     with path.open("r", encoding=encoding, newline="") as f:
         reader = csv.DictReader(f)
-        count = 0
-        for row in reader:
+        for count, row in enumerate(reader, start=1):
             clean: Row = {
                 str(k): _coerce_cell(str(v), coerce_numbers=coerce_numbers, strip_cells=strip_cells)
                 for k, v in row.items()
                 if k is not None
             }
             yield clean
-            count += 1
             if limit is not None and count >= limit:
                 break
 
@@ -140,8 +139,8 @@ def iter_dataset(
 def load_dataset(
     name: PathLike,
     *,
-    root: Optional[PathLike] = None,
-    limit: Optional[int] = None,
+    root: PathLike | None = None,
+    limit: int | None = None,
     coerce_numbers: bool = True,
     strip_cells: bool = True,
 ) -> Rows:
@@ -161,8 +160,8 @@ __all__ = [
     "Row",
     "Rows",
     "dataset_root",
-    "list_datasets",
-    "resolve_dataset",
     "iter_dataset",
+    "list_datasets",
     "load_dataset",
+    "resolve_dataset",
 ]

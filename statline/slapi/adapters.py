@@ -3,17 +3,19 @@ from __future__ import annotations
 
 import base64
 import os
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Union, cast
+from typing import Any, cast
 
 # Try to import PyYAML, but keep types simple so linters don’t complain.
 try:  # pragma: no cover
     import yaml
-except Exception:  # pragma: no cover
+# Optional YAML backend may fail during import or initialization.
+except Exception:  # noqa: BLE001  # pragma: no cover
     yaml = None  # type: ignore[assignment]
 
-AdapterConfig = Dict[str, Any]
+AdapterConfig = dict[str, Any]
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -42,14 +44,14 @@ class ResolvedYaml:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def _split_paths(env_val: Optional[str]) -> List[Path]:
+def _split_paths(env_val: str | None) -> list[Path]:
     if not env_val:
         return []
     parts = [p.strip() for p in env_val.split(os.pathsep) if p.strip()]
     return [Path(p).expanduser() for p in parts]
 
 
-def _default_adapter_dirs() -> List[Path]:
+def _default_adapter_dirs() -> list[Path]:
     """
     Search order:
       1) SLAPI_ADAPTERS_DIR   (os.pathsep-separated)
@@ -58,7 +60,7 @@ def _default_adapter_dirs() -> List[Path]:
       4) ~/.config/statline/adapters
       5) ./config
     """
-    out: List[Path] = []
+    out: list[Path] = []
     env = _split_paths(os.getenv("SLAPI_ADAPTERS_DIR")) or _split_paths(
         os.getenv("STATLINE_ADAPTERS_DIR")
     )
@@ -69,7 +71,7 @@ def _default_adapter_dirs() -> List[Path]:
 
     # Deduplicate while preserving order
     seen: set[str] = set()
-    ordered: List[Path] = []
+    ordered: list[Path] = []
     for p in out:
         key = str(p.resolve()) if p.exists() else str(p)
         if key not in seen:
@@ -78,14 +80,14 @@ def _default_adapter_dirs() -> List[Path]:
     return ordered
 
 
-_ADAPTER_DIRS: List[Path] = _default_adapter_dirs()
+_ADAPTER_DIRS: list[Path] = _default_adapter_dirs()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # YAML loading
 # ──────────────────────────────────────────────────────────────────────────────
 
-_yaml_cache: Dict[Path, AdapterConfig] = {}
+_yaml_cache: dict[Path, AdapterConfig] = {}
 
 
 def _yaml_load(text: str) -> AdapterConfig:
@@ -102,7 +104,7 @@ def _yaml_load(text: str) -> AdapterConfig:
 
     # Normalize to Dict[str, Any] with explicit loop var types (for Pylance/MyPy)
     obj_map: Mapping[Any, Any] = cast(Mapping[Any, Any], obj)
-    result: Dict[str, Any] = {}
+    result: dict[str, Any] = {}
     for k, v in obj_map.items():
         result[str(k)] = v
     return result
@@ -122,7 +124,7 @@ def _read_text(p: Path) -> str:
 
 def _candidate_paths(name: str) -> Iterable[Path]:
     stem = name
-    if stem.endswith(".yml") or stem.endswith(".yaml"):
+    if stem.endswith((".yml", ".yaml")):
         for d in _ADAPTER_DIRS:
             yield d / stem
         return
@@ -131,7 +133,7 @@ def _candidate_paths(name: str) -> Iterable[Path]:
         yield d / (stem + ".yaml")
 
 
-def find_yaml_adapter(name_or_path: Union[str, Path]) -> Path:
+def find_yaml_adapter(name_or_path: str | Path) -> Path:
     p = Path(name_or_path).expanduser()
     if (p.suffix.lower() in (".yml", ".yaml")) and p.exists():
         return p
@@ -141,7 +143,7 @@ def find_yaml_adapter(name_or_path: Union[str, Path]) -> Path:
     raise FileNotFoundError(f"YAML adapter not found: {name_or_path!s}")
 
 
-def load_yaml_file(path: Union[str, Path]) -> AdapterConfig:
+def load_yaml_file(path: str | Path) -> AdapterConfig:
     p = Path(path).expanduser()
     cached = _yaml_cache.get(p)
     if cached is not None:
@@ -151,14 +153,15 @@ def load_yaml_file(path: Union[str, Path]) -> AdapterConfig:
     return cfg
 
 
-def list_yaml_adapters() -> List[str]:
+def list_yaml_adapters() -> list[str]:
     names: set[str] = set()
     for d in _ADAPTER_DIRS:
         try:
             for entry in d.iterdir():
                 if entry.is_file() and entry.suffix.lower() in (".yml", ".yaml"):
                     names.add(entry.stem)
-        except Exception:
+        # Preserve best-effort discovery across resource providers.
+        except Exception:  # noqa: BLE001, S112
             continue
     return sorted(names)
 
@@ -180,7 +183,7 @@ def _virtual_path(tag: str) -> Path:
     return Path(f"<{tag}>")
 
 
-def resolve_yaml_reference(ref: Union[str, Path]) -> ResolvedYaml:
+def resolve_yaml_reference(ref: str | Path) -> ResolvedYaml:
     """
     Resolve a YAML adapter reference and return ResolvedYaml.
       - 'yaml:<name>'
@@ -196,7 +199,7 @@ def resolve_yaml_reference(ref: Union[str, Path]) -> ResolvedYaml:
     s = str(ref).strip()
 
     # Raw filesystem path (without scheme)
-    if s and (s.endswith(".yml") or s.endswith(".yaml")) and not s.startswith("yaml-"):
+    if s and (s.endswith((".yml", ".yaml"))) and not s.startswith("yaml-"):
         p2 = find_yaml_adapter(s)
         return ResolvedYaml(name=p2.stem, path=p2, config=load_yaml_file(p2))
 
@@ -227,11 +230,11 @@ def resolve_yaml_reference(ref: Union[str, Path]) -> ResolvedYaml:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def get_yaml_config(key: Union[str, Path]) -> AdapterConfig:
+def get_yaml_config(key: str | Path) -> AdapterConfig:
     return resolve_yaml_reference(key).config
 
 
-def list_discoverable_yaml() -> List[str]:
+def list_discoverable_yaml() -> list[str]:
     return list_yaml_adapters()
 
 
@@ -240,9 +243,9 @@ __all__ = [
     "ResolvedYaml",
     "YamlError",
     "find_yaml_adapter",
-    "load_yaml_file",
-    "list_yaml_adapters",
-    "resolve_yaml_reference",
     "get_yaml_config",
     "list_discoverable_yaml",
+    "list_yaml_adapters",
+    "load_yaml_file",
+    "resolve_yaml_reference",
 ]

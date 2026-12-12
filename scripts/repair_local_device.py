@@ -7,7 +7,8 @@ from statline.cli import APIKEY_PATH, DEVICEID_PATH
 
 try:
     from statline.slapi.auth import DB_PATH
-except Exception as e:
+# Convert import-time initialization failures into the existing CLI exit.
+except Exception as e:  # noqa: BLE001
     raise SystemExit(f"Could not import DB_PATH from statline.slapi.auth: {e}")
 
 device_id = DEVICEID_PATH.read_text(encoding="utf-8").strip()

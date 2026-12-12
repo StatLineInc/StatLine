@@ -1,16 +1,17 @@
 # typings/fastapi/__init__.pyi
-from typing import Any, Callable, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 
-T = TypeVar("T")
+_T = TypeVar("_T")
 
 class FastAPI:
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
     def get(
         self, path: str, *args: Any, **kwargs: Any
-    ) -> Callable[[Callable[..., T]], Callable[..., T]]: ...
+    ) -> Callable[[Callable[..., _T]], Callable[..., _T]]: ...
     def post(
         self, path: str, *args: Any, **kwargs: Any
-    ) -> Callable[[Callable[..., T]], Callable[..., T]]: ...
+    ) -> Callable[[Callable[..., _T]], Callable[..., _T]]: ...
     def include_router(
         self,
         router: Any,

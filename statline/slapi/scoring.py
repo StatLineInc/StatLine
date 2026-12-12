@@ -1,9 +1,10 @@
 # statline/slapi/scoring.py
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from threading import RLock
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Union, cast
+from typing import Any, cast
 
 from statline.core.adapters import load_adapter as _load_adapter
 from statline.core.calculator import score_row_from_raw as _core_score_row_from_raw
@@ -12,47 +13,47 @@ from statline.slapi.errors import BadRequest, NotFound
 from statline.utils.timing import StageTimes  # optional: callers may pass in
 
 Row = Mapping[str, Any]
-Rows = List[Row]
+Rows = list[Row]
 
-Weights = Dict[str, float]  # bucket -> weight
-WeightsArg = Union[str, Weights]  # preset name OR bucket->weight override
-Penalties = Dict[str, float]  # bucket -> penalty
-Output = Dict[str, Any]
-Filters = Dict[str, Any]
+Weights = dict[str, float]  # bucket -> weight
+WeightsArg = str | Weights  # preset name OR bucket->weight override
+Penalties = dict[str, float]  # bucket -> penalty
+Output = dict[str, Any]
+Filters = dict[str, Any]
 
-Context = Dict[str, Dict[str, float]]
-Caps = Dict[str, float]
+Context = dict[str, dict[str, float]]
+Caps = dict[str, float]
 
 
 @dataclass(frozen=True)
 class ScoreRowRequest:
     adapter: str
     row: Row
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
-    filters: Optional[Filters] = None
-    context: Optional[Context] = None
-    caps_override: Optional[Caps] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
+    filters: Filters | None = None
+    context: Context | None = None
+    caps_override: Caps | None = None
 
 
 @dataclass(frozen=True)
 class ScoreBatchRequest:
     adapter: str
     rows: Rows
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
-    filters: Optional[Filters] = None
-    context: Optional[Context] = None
-    caps_override: Optional[Caps] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
+    filters: Filters | None = None
+    context: Context | None = None
+    caps_override: Caps | None = None
 
 
-ScoreRowResponse = Dict[str, Any]
-ScoreBatchResponse = List[Dict[str, Any]]
+ScoreRowResponse = dict[str, Any]
+ScoreBatchResponse = list[dict[str, Any]]
 
 
-_adapter_cache: Dict[str, Any] = {}
+_adapter_cache: dict[str, Any] = {}
 _adapter_lock = RLock()
 
 
@@ -82,20 +83,20 @@ def _get_adapter(adapter_key: str) -> Any:
     return adp
 
 
-def _ensure_rows(rows: object) -> List[Mapping[str, Any]]:
+def _ensure_rows(rows: object) -> list[Mapping[str, Any]]:
     # Be strict: our API contract is "list of objects" (JSON array of dict-like rows).
     if not isinstance(rows, list):
         raise BadRequest("rows must be a List[Mapping[str, Any]] (e.g., a list of dicts)")
 
-    rows_obj = cast(List[object], rows)
+    rows_obj = cast(list[object], rows)
     for r in rows_obj:
         if not isinstance(r, Mapping):
             raise BadRequest("each row must be a Mapping[str, Any]")
 
-    return cast(List[Mapping[str, Any]], rows_obj)
+    return cast(list[Mapping[str, Any]], rows_obj)
 
 
-def score_row(req: ScoreRowRequest, *, timing: Optional[StageTimes] = None) -> ScoreRowResponse:
+def score_row(req: ScoreRowRequest, *, timing: StageTimes | None = None) -> ScoreRowResponse:
     adp = _get_adapter(req.adapter)
 
     try:
@@ -120,9 +121,7 @@ def score_row(req: ScoreRowRequest, *, timing: Optional[StageTimes] = None) -> S
     return dict(res)
 
 
-def score_batch(
-    req: ScoreBatchRequest, *, timing: Optional[StageTimes] = None
-) -> ScoreBatchResponse:
+def score_batch(req: ScoreBatchRequest, *, timing: StageTimes | None = None) -> ScoreBatchResponse:
     rows_checked = _ensure_rows(req.rows)
     adp = _get_adapter(req.adapter)
 
@@ -146,7 +145,7 @@ def score_batch(
     return [dict(r) for r in res_list]
 
 
-def adapters_available() -> List[str]:
+def adapters_available() -> list[str]:
     """
     Best-effort list of adapter names. If the registry fails for any reason,
     fall back to whatever we've already loaded into the cache.
@@ -158,12 +157,13 @@ def adapters_available() -> List[str]:
         if isinstance(names, (list, tuple, set)):  # pyright: ignore[reportUnnecessaryIsInstance]
             return [str(n) for n in cast(Iterable[Any], names)]
         if isinstance(names, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
-            return [str(k) for k in cast(Mapping[Any, Any], names).keys()]
+            return [str(k) for k in cast(Mapping[Any, Any], names)]
         if isinstance(names, str):  # pyright: ignore[reportUnnecessaryIsInstance]
             return [names]
         if hasattr(names, "__iter__"):
             return [str(n) for n in cast(Iterable[Any], names)]
-    except Exception:
+    # Preserve fallback adapter enumeration across provider implementations.
+    except Exception:  # noqa: BLE001, S110
         pass
 
     with _adapter_lock:

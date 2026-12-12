@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     # Only for typing; safe even if fastapi isn't installed thanks to mypy overrides
@@ -19,7 +19,7 @@ class SlapiError(Exception):
     """Base class for SLAPI errors."""
 
     message: str
-    detail: Optional[object] = None
+    detail: object | None = None
 
     def __post_init__(self) -> None:
         self.args = (self.message,)
@@ -79,8 +79,9 @@ def _looks_like_http_exception(err: Exception) -> bool:
     if not (hasattr(err, "status_code") and hasattr(err, "detail")):
         return False
     try:
-        sc = int(getattr(err, "status_code"))
-    except Exception:
+        sc = int(err.status_code)
+    # Preserve error translation for exceptions with dynamic status attributes.
+    except Exception:  # noqa: BLE001
         return False
     return 100 <= sc <= 599
 
@@ -93,8 +94,9 @@ def to_http_status(err: Exception) -> tuple[int, str]:
     # Pass through HTTPException-like errors (FastAPI/Starlette) if they bubble up.
     if _looks_like_http_exception(err):
         try:
-            status = int(getattr(err, "status_code"))
-        except Exception:
+            status = int(getattr(err, "status_code", 500))
+        # Preserve error translation for exceptions with dynamic status attributes.
+        except Exception:  # noqa: BLE001
             status = 500
         detail = getattr(err, "detail", None)
         msg = str(detail) if detail is not None else (str(err) or err.__class__.__name__)
@@ -124,7 +126,7 @@ def to_http_status(err: Exception) -> tuple[int, str]:
     return 500, str(err) or "Internal Server Error"
 
 
-def to_http_exception(err: Exception) -> Union[tuple[int, Any], "FastAPIHTTPException"]:
+def to_http_exception(err: Exception) -> tuple[int, Any] | FastAPIHTTPException:
     """
     If FastAPI is available, convert to fastapi.HTTPException.
     Otherwise, return (status, detail) so callers can decide.
@@ -143,7 +145,8 @@ def to_http_exception(err: Exception) -> Union[tuple[int, Any], "FastAPIHTTPExce
 
     try:
         from fastapi import HTTPException as _HTTPException  # runtime import
-    except Exception:  # pragma: no cover
+    # Preserve tuple fallback if the optional HTTP framework cannot initialize.
+    except Exception:  # noqa: BLE001  # pragma: no cover
         return status, detail
 
     # If it's already an HTTPException-like object, keep it.
@@ -151,20 +154,21 @@ def to_http_exception(err: Exception) -> Union[tuple[int, Any], "FastAPIHTTPExce
         try:
             if isinstance(err, _HTTPException):
                 return err
-        except Exception:
+        # Keep error translation resilient to framework compatibility failures.
+        except Exception:  # noqa: BLE001, S110
             pass
 
     return _HTTPException(status_code=status, detail=detail)
 
 
 __all__ = [
-    "SlapiError",
     "BadRequest",
-    "NotFound",
     "Conflict",
-    "Unauthorized",
     "Forbidden",
     "InternalError",
-    "to_http_status",
+    "NotFound",
+    "SlapiError",
+    "Unauthorized",
     "to_http_exception",
+    "to_http_status",
 ]

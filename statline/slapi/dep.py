@@ -1,7 +1,8 @@
 # statline/slapi/dep.py
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable, Dict, Tuple
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -9,7 +10,7 @@ from starlette.requests import Request
 from .auth import Principal, require_device, require_principal
 
 
-def _has_any_scope(p: Principal, scopes: Tuple[str, ...]) -> bool:
+def _has_any_scope(p: Principal, scopes: tuple[str, ...]) -> bool:
     """True if principal has any requested scope or '*'."""
     return any(s == "*" or s in p.scopes for s in scopes)
 
@@ -39,7 +40,7 @@ def require_any(*scopes: str) -> Callable[[Request], Awaitable[Principal]]:
     return dep
 
 
-def require_device_only() -> Callable[[Request], Awaitable[Dict[str, Any]]]:
+def require_device_only() -> Callable[[Request], Awaitable[dict[str, Any]]]:
     """
     Device-proof-only dependency.
 
@@ -50,7 +51,7 @@ def require_device_only() -> Callable[[Request], Awaitable[Dict[str, Any]]]:
     NOTE: This does NOT check an api_ token.
     """
 
-    async def dep(request: Request) -> Dict[str, Any]:
+    async def dep(request: Request) -> dict[str, Any]:
         try:
             return await require_device(request)
         except HTTPException as e:

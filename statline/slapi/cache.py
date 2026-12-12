@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import importlib
 import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 # Connection factory (must return sqlite3.Connection with row_factory=sqlite3.Row)
 from .storage.sqlite import get_conn
@@ -21,7 +22,7 @@ from .storage.sqlite import get_conn
 @dataclass(frozen=True)
 class ScopeConfig:
     scope: str
-    last_sync_ts: Optional[int]  # UNIX seconds; None if never synced
+    last_sync_ts: int | None  # UNIX seconds; None if never synced
 
 
 def _ensure_scope_config_table() -> None:
@@ -41,7 +42,7 @@ def now_ts() -> int:
     return int(time.time())
 
 
-def _legacy_guild_config_lookup(scope: str) -> Optional[ScopeConfig]:
+def _legacy_guild_config_lookup(scope: str) -> ScopeConfig | None:
     """
     If a legacy guild_config exists, read from it (no writes).
     """
@@ -52,7 +53,8 @@ def _legacy_guild_config_lookup(scope: str) -> Optional[ScopeConfig]:
                 (scope,),
             )
             row = cur.fetchone()
-        except Exception:
+        # Preserve cache lookup failure result across storage implementations.
+        except Exception:  # noqa: BLE001
             return None
     if not row:
         return None
@@ -60,7 +62,7 @@ def _legacy_guild_config_lookup(scope: str) -> Optional[ScopeConfig]:
     return ScopeConfig(scope=row["guild_id"], last_sync_ts=int(ts) if ts is not None else None)
 
 
-def get_scope_config(scope: str) -> Optional[ScopeConfig]:
+def get_scope_config(scope: str) -> ScopeConfig | None:
     _ensure_scope_config_table()
     with get_conn() as conn:
         cur = conn.execute(
@@ -75,7 +77,7 @@ def get_scope_config(scope: str) -> Optional[ScopeConfig]:
     return _legacy_guild_config_lookup(scope)
 
 
-def update_scope_config(scope: str, *, last_sync_ts: Optional[int]) -> None:
+def update_scope_config(scope: str, *, last_sync_ts: int | None) -> None:
     _ensure_scope_config_table()
     with get_conn() as conn:
         conn.execute(
@@ -116,7 +118,8 @@ def iterate_scopes() -> Iterable[str]:
                 scope = r["scope_coerced"]
                 if scope:
                     yield scope
-        except Exception:
+        # Preserve best-effort cache scope enumeration.
+        except Exception:  # noqa: BLE001
             return
 
 
@@ -134,14 +137,15 @@ def _coerce_sync(fn: Callable[..., Any]) -> SyncFunc:
         result = fn(scope)
         try:
             return int(result if result is not None else 0)
-        except Exception:
+        # Preserve failure sentinel for sync result conversion.
+        except Exception:  # noqa: BLE001
             return -1
 
     return runner
 
 
-def _resolve_sync_func() -> Optional[SyncFunc]:
-    candidates: List[Tuple[str, str]] = [
+def _resolve_sync_func() -> SyncFunc | None:
+    candidates: list[tuple[str, str]] = [
         # new-style modules
         ("statline.slapi.ingest.sheets", "sync_scope"),
         ("statline.slapi.sync.sheets", "sync_scope"),
@@ -162,12 +166,13 @@ def _resolve_sync_func() -> Optional[SyncFunc]:
             fn = getattr(mod, attr, None)
             if callable(fn):
                 return _coerce_sync(fn)
-        except Exception:
+        # Isolate candidate sync provider discovery failures.
+        except Exception:  # noqa: BLE001, S112
             continue
     return None
 
 
-_SYNC_FUNC: Optional[SyncFunc] = _resolve_sync_func()
+_SYNC_FUNC: SyncFunc | None = _resolve_sync_func()
 
 # Default TTL: 24 hours
 DEFAULT_SHEETS_TTL_SEC = 24 * 60 * 60
@@ -178,7 +183,7 @@ DEFAULT_SHEETS_TTL_SEC = 24 * 60 * 60
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def _stale_since(last_sync_ts: Optional[int], ttl_sec: int) -> bool:
+def _stale_since(last_sync_ts: int | None, ttl_sec: int) -> bool:
     if not last_sync_ts:
         return True
     return (now_ts() - int(last_sync_ts)) >= int(ttl_sec)
@@ -216,12 +221,13 @@ def refresh_all_scopes(
     *,
     ttl_sec: int = DEFAULT_SHEETS_TTL_SEC,
     force: bool = False,
-) -> Dict[str, int]:
-    results: Dict[str, int] = {}
+) -> dict[str, int]:
+    results: dict[str, int] = {}
     for scope in iterate_scopes():
         try:
             results[scope] = sync_scope_if_stale(scope, ttl_sec=ttl_sec, force=force)
-        except Exception:
+        # Isolate per-scope sync failures and retain the failure sentinel.
+        except Exception:  # noqa: BLE001
             results[scope] = -1
     return results
 
@@ -236,7 +242,7 @@ def refresh_all_scopes(
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def get_entities_for_scope(scope: str) -> List[Dict[str, Any]]:
+def get_entities_for_scope(scope: str) -> list[dict[str, Any]]:
     """
     Return all entities for a scope. If only legacy guild columns exist, they are used.
     Sorted: group_name present first, then group_name, then display_name.
@@ -258,7 +264,7 @@ def get_entities_for_scope(scope: str) -> List[Dict[str, Any]]:
         return [dict(r) for r in cur.fetchall()]
 
 
-def get_metrics_for_entity(scope: str, fuzzy_key: str) -> Dict[str, float]:
+def get_metrics_for_entity(scope: str, fuzzy_key: str) -> dict[str, float]:
     with get_conn() as conn:
         cur = conn.execute(
             """
@@ -271,7 +277,7 @@ def get_metrics_for_entity(scope: str, fuzzy_key: str) -> Dict[str, float]:
         return {row["metric_key"]: float(row["metric_value"]) for row in cur.fetchall()}
 
 
-def get_metrics_for_scope(scope: str) -> List[Dict[str, Any]]:
+def get_metrics_for_scope(scope: str) -> list[dict[str, Any]]:
     """
     Flattened view of all metrics for a scope; joins modern or legacy columns.
     """
@@ -296,7 +302,7 @@ def get_metrics_for_scope(scope: str) -> List[Dict[str, Any]]:
         return [dict(r) for r in cur.fetchall()]
 
 
-def get_distinct_metric_keys(scope: str) -> List[str]:
+def get_distinct_metric_keys(scope: str) -> list[str]:
     with get_conn() as conn:
         cur = conn.execute(
             """
@@ -317,11 +323,11 @@ def get_distinct_metric_keys(scope: str) -> List[str]:
 
 
 # Config / freshness
-def get_guild_config(guild_id: str) -> Optional[ScopeConfig]:  # DEPRECATED
+def get_guild_config(guild_id: str) -> ScopeConfig | None:  # DEPRECATED
     return get_scope_config(guild_id)
 
 
-def update_guild_config(guild_id: str, *, last_sync_ts: Optional[int]) -> None:  # DEPRECATED
+def update_guild_config(guild_id: str, *, last_sync_ts: int | None) -> None:  # DEPRECATED
     update_scope_config(guild_id, last_sync_ts=last_sync_ts)
 
 
@@ -343,18 +349,18 @@ def sync_guild_if_stale(
 
 def refresh_all_guilds(
     *, ttl_sec: int = DEFAULT_SHEETS_TTL_SEC, force: bool = False
-) -> Dict[str, int]:  # DEPRECATED
+) -> dict[str, int]:  # DEPRECATED
     return refresh_all_scopes(ttl_sec=ttl_sec, force=force)
 
 
 # Reads
-def get_entities_for_guild(guild_id: str) -> List[Dict[str, Any]]:  # DEPRECATED
+def get_entities_for_guild(guild_id: str) -> list[dict[str, Any]]:  # DEPRECATED
     return get_entities_for_scope(guild_id)
 
 
-def get_metrics_for_guild(guild_id: str) -> List[Dict[str, Any]]:  # DEPRECATED
+def get_metrics_for_guild(guild_id: str) -> list[dict[str, Any]]:  # DEPRECATED
     return get_metrics_for_scope(guild_id)
 
 
-def get_distinct_metric_keys_for_guild(guild_id: str) -> List[str]:  # DEPRECATED
+def get_distinct_metric_keys_for_guild(guild_id: str) -> list[str]:  # DEPRECATED
     return get_distinct_metric_keys(guild_id)

@@ -4,8 +4,8 @@ from __future__ import annotations
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 import typer
 from textual.app import App, ComposeResult
@@ -71,7 +71,8 @@ class StatLineHomeShell(App[None]):
     }
     """
 
-    BINDINGS = [
+    # Textual consumes these declarative class-level bindings.
+    BINDINGS = [  # noqa: RUF012
         ("q", "quit", "Quit"),
         ("escape", "focus_search", "Search"),
         ("r", "run_selected", "Run"),

@@ -4,9 +4,10 @@ from __future__ import annotations
 import math
 import os
 import warnings
+from collections.abc import Mapping, Sequence
 from collections.abc import Mapping as ABCMapping
 from pathlib import Path
-from typing import Mapping, Optional, Sequence, SupportsFloat, SupportsIndex, TypeAlias, cast
+from typing import SupportsFloat, SupportsIndex, TypeAlias, cast
 
 import yaml
 
@@ -52,7 +53,8 @@ def _finite_float(x: object, default: float = 0.0) -> float:
     """Coerce to finite float; warn and return default on failure/NaN/inf."""
     try:
         v = float(cast(_ConvertibleToFloat, x))
-    except Exception:
+    # Preserve warning-and-default behavior for conversion failures.
+    except Exception:  # noqa: BLE001
         _warn(f"Non-numeric value '{x}' coerced to {default}")
         return default
     if not math.isfinite(v):
@@ -197,7 +199,7 @@ def _is_meta_scalar(x: object) -> bool:
     return x is None or isinstance(x, (str, int, float, bool))
 
 
-def _coerce_meta_value(v: object, *, ctx: str) -> Optional[MetaValue]:
+def _coerce_meta_value(v: object, *, ctx: str) -> MetaValue | None:
     """
     Coerce into shallow MetaValue:
       - scalar
@@ -283,16 +285,17 @@ def _require_keys(data: Mapping[str, object], name: str, *req: str) -> None:
         raise KeyError(f"Adapter '{name}' is missing required key(s): {', '.join(missing)}")
 
 
-def _as_clamp(v: object) -> Optional[Clamp]:
+def _as_clamp(v: object) -> Clamp | None:
     """Normalize clamp configs to (lo, hi) or None. Swaps if lo > hi. Warns on bad forms."""
     if v is None or v is False:
         return None
 
-    def _pair(lo: object, hi: object) -> Optional[Clamp]:
+    def _pair(lo: object, hi: object) -> Clamp | None:
         try:
             a = float(cast(_ConvertibleToFloat, lo))
             b = float(cast(_ConvertibleToFloat, hi))
-        except Exception:
+        # Invalid clamp conversions must retain the existing fallback.
+        except Exception:  # noqa: BLE001
             _warn(f"Clamp values '{lo}','{hi}' non-numeric — ignoring clamp")
             return None
         if not (math.isfinite(a) and math.isfinite(b)):
@@ -606,7 +609,7 @@ def _coerce_source(v: object, *, ctx: str) -> SourceSpec:
     return SourceSpec(kind="const", const=_finite_float(m["const"], default=0.0))
 
 
-def _coerce_transform(v: object, *, ctx: str) -> Optional[TransformSpec]:
+def _coerce_transform(v: object, *, ctx: str) -> TransformSpec | None:
     if v is None:
         return None
     if not isinstance(v, Mapping):
@@ -684,7 +687,7 @@ def _coerce_score_profiles(v: object, name: str) -> dict[str, ScoreProfileSpec]:
     vm = _as_str_dict(v, ctx=f"Adapter '{name}': 'score_profiles'")
     out: dict[str, ScoreProfileSpec] = {}
 
-    def _opt_float(pvm: dict[str, object], key: str) -> Optional[float]:
+    def _opt_float(pvm: dict[str, object], key: str) -> float | None:
         if key not in pvm or pvm[key] is None:
             return None
         return _finite_float(pvm[key], default=0.0)
@@ -847,7 +850,7 @@ def load_spec(name: str) -> AdapterSpec:
             continue
         seen_keys.add(mkey)
 
-        bucket_name: Optional[str] = None
+        bucket_name: str | None = None
         bucket_val = m.get("bucket")
         if bucket_val is not None:
             bname = str(bucket_val).strip()

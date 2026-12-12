@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List
 
 from .compile import CompiledAdapter, compile_adapter
 from .loader import load_spec
 
 # Cache of all compiled adapters, keyed by primary key + aliases (lowercased).
-_CACHE: Dict[str, CompiledAdapter] = {}
+_CACHE: dict[str, CompiledAdapter] = {}
 
 
 def _discover() -> None:
@@ -17,7 +16,7 @@ def _discover() -> None:
     Both primary keys and aliases are cached (lowercased).
     """
     base = Path(__file__).parent / "defs"
-    found: Dict[str, CompiledAdapter] = {}
+    found: dict[str, CompiledAdapter] = {}
 
     for y in sorted(base.glob("*.y*ml")):
         spec = load_spec(y.stem)
@@ -40,7 +39,7 @@ def _discover() -> None:
     _CACHE.update(found)
 
 
-def list_names() -> List[str]:
+def list_names() -> list[str]:
     """Return sorted list of adapter primary keys (not aliases)."""
     if not _CACHE:
         _discover()
