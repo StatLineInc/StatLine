@@ -16,5 +16,5 @@ occupied ports, and the browser-configured API URL. The generated site never
 prompts for browser device access or automatically probes APIs.
 
 Snapshots are generated from real source adapters and datasets; do not edit
-`portal/data/eba-snapshot.json` by hand. After refresh commit the updated
+`portal/data/sample-snapshot.json` by hand. After refresh commit the updated
 source-controlled JSON and rebuilt public downloads as appropriate.

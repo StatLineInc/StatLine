@@ -127,8 +127,8 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
         snapshots: list[dict[str, Any]] = []
         # This is the explicit editorial selection, not a second adapter registry.
         demos = [
-            ("eba.players", "EBA_Elevate302/eba_players_gp3_plus.csv"),
-            ("eba.teams", "EBA_Elevate302/eba_s1_teams.csv"),
+            ("sample.players", "SAMPLE/sample_players.csv"),
+            ("sample.teams", "SAMPLE/sample_teams.csv"),
         ]
         for adapter_id, dataset in demos:
             schema_path = resolve_adapter_path(adapter_id)
@@ -263,7 +263,7 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
             identity_field = document["source_id_field"]
             with csv_path.open("w", encoding="utf-8", newline="") as stream:
                 writer = csv.DictWriter(
-                    stream, fieldnames=["source_index", "source_id", *csv_fields]
+                    stream, fieldnames=["source_index", "source_id", *csv_fields], lineterminator="\n"
                 )
                 writer.writeheader()
                 for flat, result in zip(exported, gateway_output["results"], strict=True):
@@ -369,12 +369,12 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
                 "stable": {
                     "line": "v3",
                     "branch": "main",
-                    "href": "https://github.com/amillolive/StatLine/tree/main",
+                    "href": "https://github.com/StatLineInc/StatLine/tree/main",
                 },
                 "preview": {
                     "version": __version__,
                     "branch": "next",
-                    "href": "https://github.com/amillolive/StatLine/tree/next",
+                    "href": "https://github.com/StatLineInc/StatLine/tree/next",
                 },
             },
             "requires_python": project["requires-python"],
@@ -401,7 +401,7 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
             "optional_dependencies": sorted(project.get("optional-dependencies", {})),
             "project_urls": {
                 **project.get("urls", {}),
-                "Repository": "https://github.com/amillolive/StatLine/tree/next",
+                "Repository": "https://github.com/StatLineInc/StatLine/tree/next",
             },
             "source_documents": source_documents(source),
         }
@@ -424,7 +424,7 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
         write_json(output / "data" / "docs-manifest.json", docs_manifest)
         write_json(downloads / "docs-manifest.json", docs_manifest)
         write_json(
-            output / "data" / "eba-snapshot.json",
+            output / "data" / "sample-snapshot.json",
             {
                 "engine_version": __version__,
                 "generated_at": generated_at,
@@ -433,7 +433,7 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
             },
         )
         print(
-            f"Generated {len(operations)} API operations, {len(snapshots)} EBA demos, "
+            f"Generated {len(operations)} API operations, {len(snapshots)} Sample demos, "
             f"{sum(item['count'] for item in snapshots)} genuine engine results"
         )
 

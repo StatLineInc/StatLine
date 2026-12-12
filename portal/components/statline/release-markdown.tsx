@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { lexer, type Token, type Tokens } from "marked";
 
-const SOURCE_BASE = "https://github.com/amillolive/StatLine/blob/";
+const SOURCE_BASE = "https://github.com/StatLineInc/StatLine/blob/";
 
 function safeLink(href: string, tag: string, image = false): string | null {
   try {

@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { useApi, ApiStatus } from "./api-context";
 import { CodeBlock } from "./code-block";
-import type { EbaSnapshot } from "./eba-data";
+import type { SampleSnapshot } from "./sample-data";
 import { ScoreExplanation } from "./score-explanation";
 import { expandedResults, resultLabel, type ScoreResponse } from "@/lib/score-response";
 import { rankedResults } from "@/lib/rank-results";
 import product from "@/data/product.json";
 import { gatewayRequest } from "@/lib/gateway-client";
 
-export function LiveScore({ source }: { source: EbaSnapshot }) {
+export function LiveScore({ source }: { source: SampleSnapshot }) {
   const { baseUrl, status, spec, specSource } = useApi();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);

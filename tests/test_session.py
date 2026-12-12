@@ -76,7 +76,7 @@ def test_split_command_accepts_os_prompt_and_powershell_prompt() -> None:
     ]
     assert (
         StatLineSession._split_command(
-            'statline score --adapter eba.players "C:\\Users\\amillo\\stats file.csv"'
+            'statline score --adapter sample.players "C:\\Users\\amillo\\stats file.csv"'
         )[-1]
         == "C:\\Users\\amillo\\stats file.csv"
     )

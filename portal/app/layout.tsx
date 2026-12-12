@@ -5,7 +5,7 @@ import { SiteHeader, SiteFooter } from "@/components/statline/site-shell";
 export const metadata: Metadata = {
   metadataBase: new URL("https://statline.dev"),
   title: { default: "StatLine — Make raw data easier to understand", template: "%s · StatLine" },
-  description: "Open-source scoring infrastructure. Turn raw data into structured, explainable scores with adapters, portable StatPacks, and one engine for Python, local tools, and the API.",
+  description: "Public-source scoring infrastructure. Turn raw data into structured, explainable scores with adapters, portable StatPacks, and one engine for Python, local tools, and the API.",
   openGraph: { title: "StatLine — Make raw data easier to understand", description: "One scorer. Run it locally, build it into your application, or call it over the API.", type: "website" },
   icons: { icon: [{ url: "/favicon.png", type: "image/png" }], shortcut: "/favicon.png", apple: "/favicon.png" },
 };

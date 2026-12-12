@@ -1,29 +1,430 @@
-# StatLine – Weighted Player Scoring and Analytics
+STATLINE, INC. UNIVERSAL LICENSE — OPEN
+Version 1.0 (SIUL-O-1.0)
+SPDX-License-Identifier: LicenseRef-SIUL-O-1.0
 
-Copyright (C) 2026 StatLine, Inc.
+License steward: StatLine, Inc.
+Permission is granted to reproduce this license text verbatim. The
+copyright notices accompanying each licensed work identify its owners.
+This license is intended to satisfy the Open Source Definition. It has
+not been approved by the Open Source Initiative.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+1. APPLICATION AND DEFINITIONS
 
-As an additional condition, you may not use the name “StatLine” or any
-confusingly similar mark in connection with your distribution, hosting,
-or marketing of this software without express written permission from
-the copyright holder. This restriction is to protect the StatLine brand
-and avoid confusion between official and unofficial versions.
+1.1. This License applies to any work expressly designated by a holder
+of applicable rights as licensed under SIUL-O-1.0. Any holder may use
+this License. StatLine, Inc. is its steward, not necessarily the owner
+of every licensed work. Rights and Creative Operations administers the
+Company's own releases; no approval from StatLine or RCO is needed to
+exercise permissions granted by any Licensor under this License.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU Affero General Public License for more details.
+1.2. A Licensor is a person or entity granting rights under this License.
+You are any recipient exercising those rights. The Original Work is the
+material designated under this License. A Covered Work is the Original
+Work or an Adaptation of it. An Adaptation is a modification, translation,
+arrangement or combination that requires permission under applicable
+copyright or equivalent rights in the Original Work. Independent works,
+ordinary interoperability and mere aggregation do not become Adaptations
+solely because they are packaged together, communicate, or run on the
+same infrastructure. A Contributor is a holder who releases a contribution
+as part of a Covered Work under this License.
 
-You should have received a copy of the GNU Affero General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+1.3. Source is the preferred form for making changes to a work. For
+software this ordinarily includes human-editable code. Corresponding
+Source is the Source of the exact Covered Work as delivered or operated,
+including covered modifications, build and installation instructions,
+configuration templates, and covered scripts and interface definitions
+reasonably necessary to build, install, run and modify it. For other
+works it includes their preferred editable form and covered materials
+necessary to reproduce and modify them. It does not include independent
+works, generally available unmodified tools, personal data, private keys,
+production credentials, or materials in which the Licensor grants no
+rights. Such exclusions do not excuse withholding covered Source. For software
+Adaptations, Section 4.4 specifies the permitted packaging of that Source.
 
----
+1.4. Sharing means supplying a copy of a Covered Work to a person or
+legal entity other than Yourself. External Deployment means operating
+covered software, or arranging for its operation on Your behalf, so that
+another person or entity outside Your own private operations can use its
+functionality, whether remotely or on premises. Merely Sharing a copy,
+without operating the software or arranging for its operation on Your
+behalf, is not External Deployment. Use within a single legal entity
+solely by persons acting on its behalf is internal operation; operating
+software for the independent use of a customer, affiliate or contractor
+is External Deployment. Mere receipt of output does not constitute
+External Deployment where the recipient is not provided access to the
+functionality of the Covered Work. Independent works and infrastructure
+remain outside the definition of Covered Work.
 
-Additional Terms (Trademark)
+1.5. Internal Deployment means operating or making covered software
+available within Your own operations for a productive, administrative,
+commercial, governmental, charitable or other operational purpose,
+including use by a sole operator, whether or not revenue is received and
+whether or not the software is modified. It excludes Personal Use and
+Research. Deployment means Internal Deployment or External Deployment of
+covered software.
 
-"StatLine" and associated logos are trademarks of StatLine, Inc., whether registered or unregistered.
-This license does not grant you any rights to use the StatLine name or branding without prior written permission, except for fair use when referring to the project. Any fork, derivative work, or public deployment must remove the StatLine trademark unless explicitly authorized under our Trademark Policy.
+1.6. Personal Use means use by a natural person solely for that person's
+private, noncommercial purposes, not on behalf of an organization or in
+a business or professional capacity. Research means bona fide study,
+inspection, experimentation, development, testing, evaluation or
+debugging undertaken to understand, assess or improve the software,
+whether by an individual or an organization. An otherwise operational
+use does not become Research merely because it also produces research
+results or is described as testing. Neither exception excuses conditions
+triggered by Sharing or External Deployment.
+
+2. GRANT OF RIGHTS
+
+2.1. Each Licensor grants everyone, worldwide, for the duration of the
+applicable rights, a nonexclusive, royalty-free license to use, execute,
+access, inspect, copy, modify, translate, create Adaptations of, perform,
+display, communicate, distribute, sell and otherwise exploit the Covered
+Work for any purpose, including commercial purposes, subject only to
+this License's applicable conditions. The grant is irrevocable except
+for termination under Section 9 and mandatory law. No fee, registration,
+separate signature, assignment, affiliation or approval is required.
+
+2.2. The grant includes applicable copyright, related rights and any
+Licensor-controlled sui generis database rights necessary to extract,
+reuse, reproduce or adapt licensed material. It applies regardless of
+identity, organization, territory, industry, technology, business model,
+competitive activity or field of endeavor. AI and machine-learning uses
+are not independently restricted by this License; whether any resulting
+work is covered depends on the rights and definitions in this License.
+No obligation to publish outputs arises solely from using a Covered Work.
+
+2.3. Private study, copying and modification, Personal Use and Research
+are unrestricted by this License unless You engage in Sharing or
+Deployment. No publication, reporting, upstream contribution or
+disclosure is required merely because You inspect, develop or privately
+modify a Covered Work without engaging in a triggering activity.
+Internal Deployment of covered software, including unchanged software,
+is subject to Section 5. Sections 4 and 5 govern Sharing, attribution
+and Deployment.
+
+3. PATENTS AND OTHER RESERVED RIGHTS
+
+3.1. Each Licensor and Contributor grants You a worldwide, nonexclusive,
+royalty-free patent license to make, have made, use, offer for sale, sell,
+import and otherwise transfer its contribution, alone or in the Covered
+Work to which it contributed, under patent claims it can license without
+payment to a third party and that would necessarily be infringed by such
+contribution alone or in that combination as released. This grant lasts
+for the term of those patents, subject to Sections 3.2 and 9. It does not
+extend to claims infringed solely by unrelated changes or combinations.
+
+3.2. If You commence a patent infringement action, including an affirmative
+cross-claim or counterclaim, against a Licensor or another recipient,
+alleging that the Original Work as supplied by that Licensor infringes
+Your patent, all copyright and patent grants to You from that Licensor
+for that Covered Work terminate upon filing, insofar as lawful. This
+paragraph does not apply to claims directed solely to independent works,
+subsequent independent changes, or combinations with other software or
+hardware, or to a defense that does not assert a patent infringement
+claim. Compliant downstream recipients retain their rights.
+
+3.3. No trademark, endorsement, personality, account, service-access or
+trade secret rights are granted. You may truthfully identify the origin
+of a Covered Work, preserve credits and identify compatibility or forks.
+No authorization to access nonpublic systems or data is implied. Nothing
+in this License limits statutory exceptions, public-domain rights or
+rights that You possess independently of this License.
+
+4. SHARING, ATTRIBUTION AND RECIPROCITY
+
+4.1. When Sharing a Covered Work, preserve its applicable copyright,
+license, author-attribution and warranty notices and provide the complete
+unmodified text of this License. A durable, freely accessible reference
+may be used where the medium cannot reasonably carry the text; the full
+text must accompany Corresponding Source. Each modified release must
+have a name or version identifier distinguishing it from the unmodified
+release and from any upstream release it could reasonably be mistaken
+for. Its Source must contain a conspicuous change manifest identifying
+the baseline, modified or added files or components, dates or version
+identifiers of the changes, and a concise description of their nature.
+Automatically generated manifests are acceptable. User-visible
+attribution for software is governed by Section 4.8. No trademark
+display, personal identification of the operator, advertising or
+endorsement is required. Pure format changes that do not alter Source or
+functionality are not substantive changes for this paragraph.
+
+4.2. When Sharing an Adaptation, license the Covered Work as a whole,
+including your own covered changes, under this exact version of this
+License, to the extent You control the rights necessary to do so. You
+may retain ownership of your changes. You may not impose royalties on
+exercise of the granted rights, confidentiality obligations, use limits,
+technical restrictions or additional terms that prevent recipients from
+exercising this License. This does not prohibit charging any price for
+copies, services, warranties, support or other transactions. Independently
+licensed works in an aggregate remain governed by their own terms.
+
+4.3. When Sharing a Covered Work, provide each recipient its complete
+Corresponding Source under this exact License, with the work or through
+a clearly identified source download accessible without additional
+charge or mandatory registration. Alternatively, physical distribution
+may include a written source offer valid for at least three years after
+delivery and while You provide support or replacement parts for that
+product, available to any lawful possessor of its copy at no more than
+the reasonable physical delivery cost. An online source link must work
+for the entire period the corresponding copy is offered for download.
+An upstream link is sufficient only if it provides the required exact
+Source and You ensure continuing compliance.
+
+4.4. For software Adaptations whose Source must be supplied under this
+License, distribute modified Source as a
+complete package of the unmodified upstream Source and machine-applicable
+patches, including additions, removals, replacements and any instructions
+needed to reconstruct the exact preferred editable form, including by
+applying patches at build time. Multiple
+upstream baselines may be used where appropriate. Patches may be combined
+or reorganized so long as all changes are reconstructible and applicable
+notices are retained. A complete reconstruction package may be mirrored,
+redistributed, and used without authorization from an upstream maintainer.
+Any required patch tools must be freely obtainable or supplied under terms
+permitting their use; no contact with a particular organization or service
+may be required. You may not instead distribute a pre-applied modified
+Source tree under this License, except where an applicable independent
+permission authorizes it. If no meaningful unmodified baseline exists,
+provide the complete preferred editable Source instead. You may freely
+apply patches, alter the reconstructed Source privately, create new patches
+and distribute executable software built from modified Source, subject to
+this License's source and reciprocity conditions. For nonsoftware Covered
+Works, provide the complete preferred editable form; no patch-only rule
+applies. The complete package, including covered changes, is licensed
+under this License, without limiting downstream modification rights.
+
+4.5. If You distribute covered executable software in a device or product
+for which You or a party acting on Your behalf retains the ability to
+install modified software, supply the information and means reasonably
+necessary for recipients to install and run their own modified versions.
+This includes applicable installation procedures, configuration details,
+verification requirements and authorization mechanisms within Your control.
+Private signing keys need not be disclosed if a functioning alternative
+permits recipients to install and run their modified copies. You need not
+provide ongoing support, warranty or access to an independent service for
+modified copies. Neutral technical rules needed for network integrity may
+be enforced, but modification alone is not a ground for excluding a user.
+No duty to enable installation applies if nobody retains that capability.
+
+4.6. You may not use contract terms, encryption, access controls, patent
+arrangements or other measures to negate a recipient's exercise of the
+rights granted in a Covered Work or access to its required Source. To the
+extent You control applicable legal rights against circumvention, You
+waive enforcement of those rights against acts necessary to exercise the
+permissions granted by this License in the Covered Work. This does not
+permit unauthorized access to other systems, independent works or data,
+or restrict ordinary security measures consistent with this License.
+
+4.7. If You distribute a Covered Work while benefiting from a patent
+permission that would otherwise expose downstream recipients to liability
+for exercising this License's rights in that work, ensure that those
+recipients receive equivalent protection, or distribute without relying on
+that permission. No patent arrangement may impose a royalty on downstream
+exercise of the granted rights. This paragraph applies only to the patent
+rights implicated by the Covered Work as distributed.
+
+4.8. When You Share or Deploy covered software, preserve user-visible
+author attribution identifying the Original Work and its original
+authors or rights holders as identified in the applicable notices,
+together with identification of this License. If the software provides a
+user interface, display this information legibly in each existing
+display that presents authorship, copyright, ownership or similar
+credits. If none exists, make the attribution reasonably discoverable
+through an existing suitable interface mechanism, such as an About, Help
+or license view, or an equivalent means appropriate to the interface.
+Include the attribution in accompanying documentation where supplied. A
+modified work may display its own identity and credits at least as
+prominently; identify it as modified where necessary to avoid confusion.
+Attribution is limited to accurate, reasonable textual credits and
+license identification; it does not require a logo, trademark branding,
+promotional statement, endorsement, startup interruption or a particular
+graphical technology. If the work is headless or has no suitable
+user-facing interface, supply equivalent attribution through its
+documentation, ordinary metadata or an accessible notices file. This
+duty applies only to the Covered Work and its own attribution
+mechanisms; it does not require alteration of independent software. No
+operator or user identity, telemetry or communication with an upstream
+maintainer is required.
+
+5. DEPLOYMENT, PUBLIC SOURCE AND ANNOUNCEMENTS
+
+5.1. Whenever You Deploy covered software, whether unchanged or modified
+and whether free or paid, treat that Deployment as Sharing for purposes
+of Sections 4.1 through 4.4 and 4.8. Make the complete, exact
+Corresponding Source of the deployed version available to the public
+under this License from the commencement of Deployment, through a freely
+accessible source distribution mechanism. Where the version is an
+Adaptation, this includes all covered changes under Section 4.2 and the
+reconstruction package under Section 4.4. Every person to whom You make
+the software's functionality available must also be offered the exact
+Corresponding Source through a clear, reasonably discoverable means,
+including service documentation, the interface, direct delivery or
+another suitable means. No additional charge, mandatory registration,
+separate agreement or identification to StatLine or any upstream
+maintainer may be required for public access to Source. A physical
+source offer under Section 4.3 does not replace the public source
+obligation for Deployment. Sharing without Deployment remains subject
+to Section 4, not the public availability, retention or announcement
+requirements of this Section 5. You may charge for copies or access to
+the service itself.
+
+5.2. Keep each deployed version's public Source and source offer
+available throughout its Deployment and for at least three years after
+that version was last Deployed by You. The offer must remain usable by
+the public, including former users. An existing public mirror is
+sufficient only if it supplies the exact required Source under this
+License and You ensure continuing compliance. The duty applies to the
+Covered Work, not independent software, services, outputs,
+infrastructure, credentials or unrelated data. Personal Use, Research
+and private modifications not otherwise subject to Sharing or Deployment
+remain unrestricted.
+
+5.3. Within 30 calendar days after first Deploying each version of
+covered software, publish a publicly accessible notice of its Source
+availability. The notice must identify the Original Work and exact
+deployed version or other reproducible identifier, describe covered
+modifications if any, identify this License, and give accurate
+instructions or a link for obtaining its complete Corresponding Source.
+A public repository release notice, project website, public mailing list
+archive or comparable publicly discoverable publication is sufficient.
+The notice must be freely accessible without mandatory registration and
+reasonably discoverable by persons seeking the Covered Work; no actual
+indexing by a particular search engine is required. For an unchanged
+version or an identical previously announced version, You may rely on an
+existing public notice that meets these requirements, provided You
+ensure continued compliance. Update the public notice or publish a
+discoverable replacement within 30 calendar days after a material change
+to its source acquisition instructions or other required information,
+without interrupting the availability of Source. Keep a compliant notice
+available for the period required by Section 5.2. No notice must
+disclose the operator's identity, deployment location, customers,
+internal operations, unrelated data or security-sensitive operational
+information, or be submitted to, accepted by or hosted by a particular
+maintainer, organization or service. This exception does not excuse
+disclosure of covered Source or a sufficient description of its covered
+changes.
+
+5.4. The source package must reconstruct the exact version operated or
+supplied and contain the information required by Section 4. You may use
+an independent mirror, provided the source offer and public notice
+remain effective. If You cannot supply the required covered Source
+lawfully, do not engage in the triggering activity under this License; a
+separate grant from the relevant rights holders may provide an
+alternative. No separate approval is necessary for compliance. You need
+not contribute changes to an official upstream repository.
+
+5.5. Source-supply obligations incurred by Sharing under Section 4 and
+public source and notice obligations incurred by Deployment under
+Section 5 survive for their respective applicable periods, subject to
+mandatory law. Ending a deployment, project or service or ceasing to
+exercise the grant does not shorten an applicable period. Sharing alone
+does not create a public notice obligation under this Section 5.
+
+6. DIRECT DOWNSTREAM RIGHTS
+
+Every recipient of a Covered Work automatically receives the applicable
+rights directly from its Licensors and Contributors under this License.
+You do not need to act as a sublicensor or obtain consent to redistribute.
+Termination of your rights does not terminate the rights of compliant
+recipients. The grant does not depend on obtaining a copy from an official
+repository, using a StatLine service, or participating in any project.
+You may not assert intellectual property or contractual terms in the
+Covered Work to negate the rights You grant under this License.
+
+7. CONTRIBUTIONS AND ALTERNATIVE LICENSING
+
+7.1. No assignment to StatLine or any other party is required to use,
+modify, Share, operate or maintain an independent fork. A project
+maintainer may set voluntary contribution and acceptance policies for
+its official upstream repository, including a separate written assignment
+or license-back agreement. Such policies do not alter the rights of
+recipients under this License. Merely submitting a patch does not assign
+ownership. A contribution Shared under this License remains available
+under it regardless of subsequent upstream acceptance.
+
+7.2. A holder may grant additional or alternative licenses to material
+for which it controls the necessary rights. Such grants do not rescind
+or narrow any existing grant under this License. No automatic right to
+relicense another holder's contributions under proprietary terms arises.
+No exclusive right to maintain, monetize or distribute a fork is reserved
+for StatLine or the original maintainer.
+
+8. THIRD-PARTY TERMS AND COMBINATIONS
+
+Third-party components remain governed by their own applicable licenses.
+Nothing herein converts another license into this License, grants rights
+held by others, or requires independent works to change license. You
+may combine works privately, subject to applicable Sharing and Deployment
+conditions. Sharing or operating a combination that triggers obligations
+under conflicting licenses requires a lawful basis
+for satisfying all applicable obligations. No compatibility with AGPL,
+GPL, Creative Commons or other reciprocal licenses is asserted. An
+incompatible condition does not excuse a failure to comply. A separate
+permission from every necessary rights holder may resolve a conflict.
+
+9. TERM, TERMINATION AND REINSTATEMENT
+
+9.1. A material failure to comply with an applicable condition of the
+copyright or patent grant terminates the relevant rights in the affected
+Covered Work automatically, to the extent permitted by law. A cure ends
+the continuing violation but does not automatically restore terminated
+rights. Reinstatement may be granted expressly by the relevant rights
+holder or may arise under mandatory law. No termination arises merely
+from an immaterial error or from an act independently lawful without
+reliance on this License. A compliant recipient need not seek permission
+to continue exercising this License. Patent-action termination is governed
+by Section 3.2.
+
+9.2. Accrued remedies and existing source-supply obligations survive as
+applicable. A Licensor may not revoke a compliant recipient's rights due
+to competition, commercial activity, project discontinuation or a change
+of policy. Independent lawful grants and compliant downstream recipients
+remain unaffected. Warranty disclaimers, liability limitations and other
+provisions intended to survive remain applicable.
+
+10. VERSIONING AND ADDITIONAL PERMISSIONS
+
+The license steward may publish new versions. Only the version expressly
+identified by the relevant Licensor applies, unless that Licensor
+expressly offers a later-version option. Later versions do not modify
+existing grants. A Licensor may provide additional permissions within
+its authority, but may not use this mechanism to add restrictions to
+this License. This text may be copied verbatim for licensing and
+identification. Modified license texts must be given a different name
+and identifier and must not be represented as this License.
+
+11. WARRANTY DISCLAIMER
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE COVERED WORK IS
+PROVIDED AS IS, WITHOUT WARRANTIES OF ANY KIND, EXPRESS, IMPLIED OR
+STATUTORY, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
+NONINFRINGEMENT, ACCURACY, SECURITY OR AVAILABILITY. NO LICENSOR OR
+CONTRIBUTOR WARRANTS THAT THE COVERED WORK WILL MEET YOUR REQUIREMENTS.
+MANDATORY RIGHTS ARE UNAFFECTED. ANY SEPARATE EXPRESS WARRANTY IS THE
+RESPONSIBILITY OF THE PARTY OFFERING IT.
+
+12. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, NO LICENSOR OR
+CONTRIBUTOR SHALL BE LIABLE FOR DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+CONSEQUENTIAL, EXEMPLARY OR PUNITIVE DAMAGES ARISING FROM THIS LICENSE
+OR THE COVERED WORK, WHETHER IN CONTRACT, TORT OR OTHERWISE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. THIS LIMITATION DOES NOT
+EXCLUDE LIABILITY THAT CANNOT LAWFULLY BE EXCLUDED OR LIABILITY EXPRESSLY
+ASSUMED UNDER A SEPARATE AGREEMENT. A PARTY OFFERING PAID SUPPORT OR
+WARRANTIES DOES SO ON ITS OWN BEHALF.
+
+13. GENERAL PROVISIONS
+
+This License does not establish a partnership, employment, agency or
+endorsement relationship. Applicable mandatory law controls. If a
+provision is held unenforceable, the remaining provisions remain effective
+so far as lawful and consistent with the grant. No particular forum,
+mandatory arbitration, paid registration or separate negotiation procedure
+is a condition of receiving or exercising the rights granted here.
+Exercising a right available only under this License constitutes
+acceptance of the applicable conditions; no acceptance is necessary for
+rights available independently. No separate contract is required for
+any recipient to receive the grant.
+
+END OF STATLINE, INC. UNIVERSAL LICENSE — OPEN, VERSION 1.0 (SIUL-O-1.0)

@@ -14,6 +14,13 @@ def source_fingerprint(source: Path) -> str:
             "README.md",
             "HOWTO.md",
             "ARCHITECTURE.md",
+            "LICENSE",
+            "NOTICE.md",
+            "CLA.md",
+            "TRADEMARK_POLICY.md",
+            "legal/tos.md",
+            "legal/aup.md",
+            "legal/privacypolicy.md",
             "launch.sh",
             "launch.ps1",
             "portal/package.json",
@@ -56,7 +63,8 @@ def source_fingerprint(source: Path) -> str:
     for path in sorted(files):
         if path.is_file():
             name = path.relative_to(source).as_posix().encode()
-            data = path.read_bytes()
+            # Hash canonical text so checkout line endings do not affect release validation.
+            data = path.read_bytes().replace(b"\r\n", b"\n")
             fingerprint.update(len(name).to_bytes(8, "big") + name)
             fingerprint.update(len(data).to_bytes(8, "big") + data)
     return fingerprint.hexdigest()

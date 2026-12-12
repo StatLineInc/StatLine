@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { ReleaseNotes } from "./release-markdown";
 
-const API = "https://api.github.com/repos/amillolive/StatLine";
-const REPOSITORY = "https://github.com/amillolive/StatLine";
+const API = "https://api.github.com/repos/StatLineInc/StatLine";
+const REPOSITORY = "https://github.com/StatLineInc/StatLine";
 const PAGE_SIZE = 100;
 
 type Release = {

@@ -4,10 +4,10 @@
 
 It can run completely locally for simple scoring workflows, or against **SLAPI**, the optional StatLine API layer for authenticated remote scoring, adapter inspection, and multi-client deployments.
 
-> **Release target:** **v4.0.0rc7** — preview on [`next`](https://github.com/amillolive/StatLine/tree/next).
-> **Stable line:** v3 on [`main`](https://github.com/amillolive/StatLine/tree/main). The APIs and examples in this checkout describe v4, not v3.
+> **Release target:** **v4.0.0rc7** — preview on [`next`](https://github.com/StatLineInc/StatLine/tree/next).
+> **Stable line:** v3 on [`main`](https://github.com/StatLineInc/StatLine/tree/main). The APIs and examples in this checkout describe v4, not v3.
 > **Python:** **3.10 through 3.14**
-> **License:** **AGPL-3.0-or-later**, with separate trademark restrictions for the StatLine name and branding.
+> **License:** **SIUL-O-1.0** (not OSI-approved), for material expressly designated under that license. Prior grants and third-party terms remain in force.
 
 ---
 
@@ -30,7 +30,7 @@ At a high level, StatLine provides:
 ## v4.0.0rc7 highlights
 
 * The Gateway supports opt-in `response_format="compact"`, moving equal context, weights and explanation configuration into `shared` without changing scored values. Legacy remains the default.
-* Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for EBA), including through raw and mapped filtering.
+* Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for the synthetic sample models), including through raw and mapped filtering.
 * Optional `output.show_explanation` traces actual normalized metrics, effective profile weights, raw contributions, midpoint-relative influences, transforms, limits and rounding. The portal uses these engine-produced explanations.
 * Public pages use saved data until you choose an API check. Browser integration registration has been removed, and the API root provides helpful HTML for browser navigation while retaining JSON for machine clients.
 * Root `launch.ps1` / `launch.sh` start the API and built portal together, configure exact local CORS origins, and verify health, OpenAPI and authenticated-request preflights.
@@ -70,7 +70,7 @@ StatLine v4.0.0rc7 has five intended install variants. The StatLine repository i
 For a source checkout, clone the monorepo normally:
 
 ```bash
-git clone --branch next https://github.com/amillolive/StatLine.git
+git clone --branch next https://github.com/StatLineInc/StatLine.git
 cd StatLine
 python -m venv .venv
 
@@ -96,16 +96,16 @@ Local mode avoids all network probing and uses the installed StatLine core direc
 
 ```bash id="y41591"
 statline --mode local adapter list
-statline --mode local adapter inputs eba.players
-statline --mode local adapter weights eba.players
+statline --mode local adapter inputs sample.players
+statline --mode local adapter weights sample.players
 ```
 
-Score a bundled EBA CSV from a source checkout:
+Score a bundled synthetic CSV from a source checkout:
 
 ```bash id="o3hhff"
 statline --mode local score \
-  --adapter eba.players \
-  EBA_Elevate302/eba_s1_players.csv \
+  --adapter sample.players \
+  SAMPLE/sample_players.csv \
   --fmt table \
   --profile all \
   --percentile \
@@ -116,8 +116,8 @@ Write JSON instead:
 
 ```bash id="y19azp"
 statline --mode local score \
-  --adapter eba.players \
-  EBA_Elevate302/eba_s1_players.csv \
+  --adapter sample.players \
+  SAMPLE/sample_players.csv \
   --fmt json \
   --pretty \
   --out results.json
@@ -134,10 +134,10 @@ from statline import list_adapters, load_dataset, score
 
 print(list_adapters())
 
-rows = load_dataset("EBA_Elevate302/eba_s1_players", limit=10)
+rows = load_dataset("SAMPLE/sample_players", limit=10)
 
 results = score(
-    "eba.players",
+    "sample.players",
     rows,
     mode="batch",
     weights="pri",
@@ -167,7 +167,7 @@ player = {
     "LOSS": 3,
 }
 
-result = score_row("eba.players", player, weights="pri")
+result = score_row("sample.players", player, weights="pri")
 
 print(result["pri"])
 ```
@@ -394,11 +394,13 @@ twine check dist/*
 
 ## Legal
 
-StatLine source code is licensed under the **GNU Affero General Public License v3 or later**. The StatLine name, marks, and logos are not granted by the source license.
+The intended RC7 license for expressly designated material is **SIUL-O-1.0** (not OSI-approved); see `LICENSE` and `NOTICE.md`. Prior AGPL grants and third-party terms remain effective. The software license does not grant StatLine trademark rights.
 
 See:
 
 * `LICENSE`
+* `NOTICE.md`
+* `LICENSE-LEGACY-AGPL.md`
 * `TRADEMARK_POLICY.md`
 * `CLA.md`
 * `legal/tos.md`
@@ -410,7 +412,7 @@ See:
 ## Repository
 
 * Homepage: <https://statline.dev>
-* Repository: <https://github.com/amillolive/StatLine>
-* Issues: <https://github.com/amillolive/StatLine/issues>
+* Repository: <https://github.com/StatLineInc/StatLine>
+* Issues: <https://github.com/StatLineInc/StatLine/issues>
 * API Documentation: <https://api.statline.dev/redoc>
 * Interactive API Documentation: <https://api.statline.dev/docs>

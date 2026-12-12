@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "id": "sample.teams",
+    "title": "Synthetic Basketball Teams (GP + form weighted)",
+    "version": "4.0.0",
+    "author": "StatLine, Inc.",
+    "dataset": "SAMPLE/sample_teams.csv",
+    "aliases": [
+      "sample_teams",
+      "sample_power",
+      "sample_t",
+      "samplet",
+      "sample_team"
+    ]
+  },
+  "files": [
+    "dataset/SAMPLE/sample_teams.csv",
+    "metadata.yaml",
+    "runner.py",
+    "schema/sections/buckets.yaml",
+    "schema/sections/dimensions.yaml",
+    "schema/sections/filters.yaml",
+    "schema/sections/metrics.yaml",
+    "schema/sections/score_profiles.yaml",
+    "schema/sections/sniff.yaml",
+    "schema/sections/weights.yaml"
+  ],
+  "sections": [
+    "buckets",
+    "dimensions",
+    "filters",
+    "metrics",
+    "score_profiles",
+    "sniff",
+    "weights"
+  ],
+  "datasets": [
+    "SAMPLE/sample_teams.csv"
+  ],
+  "runnable": true
+}

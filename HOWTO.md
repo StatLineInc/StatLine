@@ -95,20 +95,20 @@ Use `--mode local` when you want zero SLAPI/network behavior. Use `--mode remote
 
 ## 4. Inspect an adapter before scoring
 
-Start with a current adapter such as `eba.players`. Deprecated schemas are hidden from discovery and must be addressed by explicit local YAML path.
+Start with a current adapter such as `sample.players`. Deprecated schemas are hidden from discovery and must be addressed by explicit local YAML path.
 
 ```bash
-statline --mode local adapter spec eba.players
-statline --mode local adapter inputs eba.players
-statline --mode local adapter metrics eba.players
-statline --mode local adapter weights eba.players
-statline --mode local adapter filters eba.players
+statline --mode local adapter spec sample.players
+statline --mode local adapter inputs sample.players
+statline --mode local adapter metrics sample.players
+statline --mode local adapter weights sample.players
+statline --mode local adapter filters sample.players
 ```
 
 Detect adapters from a file:
 
 ```bash
-statline --mode local adapter sniff --file EBA_Elevate302/eba_s1_players.csv
+statline --mode local adapter sniff --file SAMPLE/sample_players.csv
 ```
 
 Refresh the local adapter registry after changing YAML files:

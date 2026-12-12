@@ -4,7 +4,7 @@
     "title": "StatLine API",
     "summary": "Adapter-driven dataset scoring",
     "description": "\nStatLine v4 exposes adapters, packaged datasets, and one scoring pipeline.\n\n## Two-step dataset scoring\n\n1. Read CSV data as JSON with `GET /v4/datasets/{dataset}`.\n2. Send the returned `rows` to `POST /v4/score` with an adapter.\n\nFor server-side convenience, `POST /v4/score` can also receive the packaged\n`dataset` path directly. The scorer accepts exactly one of `row`, `rows`, or\n`dataset`; raw mapping and PRI calculation are internal stages rather than\nseparate endpoints.\n",
-    "version": "4.0.0rc6"
+    "version": "4.0.0rc7"
   },
   "paths": {
     "/": {
@@ -2945,7 +2945,7 @@
         "description": "One v4 request shape for a row, a batch, or a packaged dataset.",
         "examples": [
           {
-            "adapter": "eba.players",
+            "adapter": "sample.players",
             "rows": [
               {
                 "APG": 7.8,
@@ -2959,8 +2959,8 @@
             "weights": "pri"
           },
           {
-            "adapter": "eba.players",
-            "dataset": "EBA_Elevate302/eba_hybrid_s1_players.csv",
+            "adapter": "sample.players",
+            "dataset": "SAMPLE/sample_players.csv",
             "dataset_limit": 100
           }
         ]
@@ -3333,9 +3333,9 @@
     }
   ],
   "x-statline-snapshot": {
-    "source_release": "4.0.0rc6",
-    "generated_at": "2026-11-02T23:30:07.454486+00:00",
-    "source_sha256": "804d7ebd28d1b55faadd2adf783d93fc8b5afe3c186edcccc178bbc0993055f7",
+    "source_release": "4.0.0rc7",
+    "generated_at": "2026-12-12T09:36:30.661398+00:00",
+    "source_sha256": "11c3e9b2522eeff59cbc0d38ad94445a02f12e0e4335f6a3e117ed62c99d4db6",
     "response_format": "compact opt-in; legacy default"
   }
 }

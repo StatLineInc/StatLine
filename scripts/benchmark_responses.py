@@ -1,4 +1,4 @@
-"""Measure scoring, compaction, encoding and gzip separately on bundled EBA data."""
+"""Measure scoring, compaction, encoding and gzip separately on bundled Sample data."""
 
 # pyright: reportPrivateUsage=false, reportPrivateImportUsage=false
 
@@ -78,8 +78,8 @@ def main() -> None:
         "python": sys.version.split()[0],
         "note": "Local fixture measurements; no production latency or compute speedup claim. Map/scorer time, compaction, and JSON encoding are independent. Gzip level 6 is reported separately.",
         "responses": [
-            benchmark("eba.players", "EBA_Elevate302/eba_players_gp3_plus.csv", args.repeats),
-            benchmark("eba.teams", "EBA_Elevate302/eba_s1_teams.csv", args.repeats),
+            benchmark("sample.players", "SAMPLE/sample_players.csv", args.repeats),
+            benchmark("sample.teams", "SAMPLE/sample_teams.csv", args.repeats),
         ],
     }
     text = json.dumps(report, indent=2) + "\n"

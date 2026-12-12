@@ -294,4 +294,4 @@ def test_moved_modules_resolve_package_paths() -> None:
     assert LOG_DIR.parent == ROOT / "statline"
 
     adapters = list_adapters()
-    assert "eba.players" in adapters
+    assert "sample.players" in adapters

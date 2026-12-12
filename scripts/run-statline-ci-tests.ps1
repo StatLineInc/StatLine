@@ -317,7 +317,7 @@ try {
                                 $code = Invoke-Checked $statlineExe @("--mode", "local", "--help") $tempRoot -AllowFailure
                                 if ($code -ne 0) { $failures.Add("Wheel smoke console script") }
 
-                                $publicSmoke = "from statline import list_adapters,list_datasets,load_adapter,load_dataset,score_row; adapters=list_adapters(); assert adapters and 'eba.players' in adapters, adapters; datasets=list_datasets(); assert 'EBA_Elevate302/eba_s1_players.csv' in datasets, datasets; adapter=load_adapter('eba.players'); row=load_dataset('EBA_Elevate302/eba_s1_players',limit=1)[0]; result=score_row(adapter,row); assert isinstance(result['pri'],int), result; assert 'scores' in result, result; print('Smoke OK:',adapter.key,result['pri'])"
+                                $publicSmoke = "from statline import list_adapters,list_datasets,load_adapter,load_dataset,score_row; adapters=list_adapters(); assert adapters and 'sample.players' in adapters, adapters; datasets=list_datasets(); assert 'basketball/sample/data/players/SAMPLE/sample_players.csv' in datasets, datasets; adapter=load_adapter('sample.players'); row=load_dataset('SAMPLE/sample_players',limit=1)[0]; result=score_row(adapter,row); assert isinstance(result['pri'],int), result; assert 'scores' in result, result; print('Smoke OK:',adapter.key,result['pri'])"
                                 Write-Step "Wheel smoke: public API"
                                 $code = Invoke-Checked $smokePython @("-c", $publicSmoke) $tempRoot -AllowFailure
                                 if ($code -ne 0) { $failures.Add("Wheel smoke public API") }

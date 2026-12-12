@@ -1,13 +1,12 @@
 # RC7 validation
 
-This source patch updates the Python package, generated Gateway contract, portal layout, read-only identity request UX, and operator name. RC6 remains the historical baseline for the original scoring fixtures.
+The RC7 cleanup replaces prior organization-specific examples with synthetic inputs and regenerates the API contract and saved engine results. Version and automatic garbage-collection policy are unchanged.
 
-Verified for this uploaded source patch:
+Validation in the patch preparation environment (Python 3.13):
 
-- Regeneration completed: 36 API operations, 2 EBA demos, 127 scored results.
-- `python portal/scripts/check-generated.py` passed the source fingerprint, API contract, and downloadable example checks.
-- `pytest -q --ignore=tests/test_session.py` passed: 252 passed, 3 skipped (the joint-launch tests require a built portal).
+- Portal generation: 36 API operations, 2 synthetic demonstrations, 132 scored records; direct Python, Gateway compact expansion, and StatPack output checked by the generator.
+- `python portal/scripts/check-generated.py`: passed source fingerprint, OpenAPI, downloadable JSON/CSV identity and contract checks.
+- `python -m pytest -q --ignore=tests/test_session.py --ignore=tests/test_rc7_dependency_versions.py`: 257 passed, 3 skipped (joint-launch tests require the built static portal).
+- Wheel force-inclusion input paths and destinations checked by regression tests. Actual wheel and sdist builds remain to be verified with Hatchling and the supported release toolchain.
 
-Full-suite collection could not complete in this environment: `httpx2` is not installed, which `tests/test_session.py` requires. The TypeScript build, native Windows installer, deployed hostname routing, CORS with live credentials, and live browser testing have not been verified here.
-
-Earlier RC6 fixtures and tests retain their historical RC6 labels; that is not a current release version.
+`httpx2` is unavailable in the validation environment, so session and dependency-version test modules were excluded. The TypeScript build, native Windows installer, deployment and live authenticated browser testing were not verified. Release acceptance requires these checks and confirmation of licensing and dataset redistribution authority.

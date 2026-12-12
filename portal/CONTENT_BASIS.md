@@ -6,10 +6,10 @@ Generated from the actual checkout:
 
 - Product version, Python requirement, optional extras, project URLs, public SDK signatures/docstrings, and StatPack interface.
 - Gateway OpenAPI, paths, request/response schemas, adapter and dataset catalogs.
-- EBA Players/Teams input, canonical mapped rows, exact score profiles/buckets, dataset/adapter hashes, verified downloads, and runnable StatPacks.
+- Synthetic Players/Teams input, canonical mapped rows, exact score profiles/buckets, dataset/adapter hashes, verified downloads, and runnable StatPacks.
 - Available documentation version/channel manifest and matching README release highlights.
 
-Editorial content translates Core/App/Gateway into DevKit/Local/API, explains use cases, and describes the invite-only hosted-access model from the supplied plan. The EBA and Elevate302 strip identifies source-backed workflows; the site does not claim a customer count or invented logos.
+Editorial content translates Core/App/Gateway into DevKit/Local/API, explains use cases, and describes the invite-only hosted-access model from the supplied plan. The synthetic example strip illustrates sample workflows; the site does not claim a customer count or invented logos.
 
 Potential applications (bots, dashboards, awards, pipelines, reports, broadcast data, research, and internal tools) describe what developers can build around scoring output. The portal does not claim to provide those downstream products itself.
 

@@ -37,7 +37,7 @@ portal API URL and restores the previous setting when stopped.
 
 ## Browse and inspect
 
-Public pages require no authentication. Saved EBA examples, docs and downloads
+Public pages require no authentication. Saved synthetic examples, docs and downloads
 work without contacting the API. Choose **Check API** to contact the configured
 service; live scoring needs an approved key under existing Gateway policy.
 Browser integration registration has been removed. The deployed service and any third-party OAuth flows must still be inspected separately for prompts.

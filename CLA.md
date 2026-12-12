@@ -1,186 +1,55 @@
-# StatLine Contributor License Agreement (CLA)
+# StatLine Contributor Assignment and License Agreement (CLA)
 
-## Effective Date: August 31, 2026
+**Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7**
 
-Thank you for your interest in contributing to StatLine.
+This agreement is between StatLine, Inc., an Indiana corporation (Company), and the individual or entity identified in the signed acceptance below (Contributor). It governs voluntary contributions submitted for acceptance into the official StatLine project after this agreement becomes effective between the parties. It does not govern independent use of the software.
 
-This Contributor License Agreement (**“Agreement”**) is between you (**“Contributor,” “You,” or “Your”**) and **StatLine, Inc.** (**“StatLine,” “We,” “Us,” or “Our”**) and governs Contributions You intentionally submit to the StatLine project.
+## 1. Scope and definitions
 
-## 1. Definitions
+A Contribution is a work or modification intentionally submitted for official upstream inclusion and identified by a pull request, commit, patch digest, or other written submission reference. It may include code, documentation, tests, adapters, schemas, configurations and original example data. General feedback, private customer data, security reports, support requests and material marked "Not a Contribution" are excluded unless subsequently identified in a signed writing. Background Material is pre-existing work expressly identified as excluded from assignment; Third-Party Material is work the Contributor does not own.
 
-### Contribution
+## 2. Assignment of rights
 
-A **“Contribution”** means any original work of authorship, modification, addition, code, Adapter, schema, configuration, documentation, test, patch, or other material that You intentionally submit to StatLine for inclusion in or development of the StatLine project.
+In consideration of the Company's review of the Contribution and the license-back below, Contributor hereby assigns to Company, effective upon the Company's written acceptance of the identified Contribution, all transferable copyright, related rights and database rights that Contributor owns in that Contribution, including rights to reproduce, modify, distribute, sublicense, relicense and enforce those rights, and accrued claims to the extent transferable. The assignment is worldwide for the full duration of the rights, including renewals. It does not assign patents, trademarks, unrelated works, Background Material or Third-Party Material. Mandatory statutory termination and other nonwaivable rights remain unaffected.
 
-A Contribution may be submitted through a pull request, patch, source-control system, issue tracker, contribution portal, email, or another channel designated by StatLine for accepting Contributions.
+Contributor shall reasonably cooperate in confirming the transfer, at Company's expense. Where a transferable right cannot validly be assigned, Contributor grants Company an exclusive, worldwide, irrevocable (subject to mandatory law), transferable, sublicensable, royalty-free license to exercise that right to the maximum lawful extent. No rights transfer merely by opening an issue or submitting an unsigned patch.
 
-Material that You clearly identify in writing as **“Not a Contribution”** before or at the time it is submitted is not a Contribution under this Agreement.
+## 3. License-back and existing rights
 
-General feedback, feature requests, support communications, security reports, customer data, private Organization Profile configuration, and materials submitted solely for use in a paid integration are not automatically Contributions unless they are intentionally submitted for inclusion in the StatLine project.
+Upon assignment, Company grants Contributor a perpetual, worldwide, nonexclusive, royalty-free, irrevocable license, subject to mandatory law, to use, reproduce, modify, distribute, sublicense and commercially exploit Contributor's assigned original Contribution, including independent implementations. This grant does not extend to other project code, confidential information, trademarks, or third-party material. Where a Contribution is combined with other covered software, the applicable licenses govern that combination.
 
-### Project
+Nothing here withdraws or narrows any license previously granted to Contributor or a third party, including SIUL-O-1.0 grants. No assignment or CLA signature is required to independently use, modify, share, deploy or maintain a fork under the applicable software license.
 
-The **“Project”** means the StatLine open-source software project and its associated source code, Adapters, schemas, documentation, tests, examples, and other publicly distributed project materials.
+## 4. Background and third-party material
 
-## 2. Ownership
+Contributor must identify any excluded or third-party material and its governing terms before acceptance. For approved Background Material incorporated in a Contribution, Contributor grants Company a perpetual, worldwide, nonexclusive, royalty-free, transferable and sublicensable license to use, modify, distribute and commercially exploit it as part of or in connection with the Contribution, to the extent Contributor controls those rights. Third-party terms remain in force; Company may reject material that cannot lawfully be incorporated. No credentials, personal data, confidential material or datasets lacking redistribution authority may be submitted.
 
-You retain ownership of any copyright, patent, or other intellectual-property rights You hold in Your Contributions.
+## 5. Patent grant
 
-This Agreement does **not** transfer ownership of Your Contributions to StatLine.
+Contributor grants Company and recipients of distributions authorized by Company a worldwide, nonexclusive, royalty-free patent license for claims Contributor can license without payment to others and that are necessarily infringed by the Contribution alone or in combination with the Project as submitted. The license covers making, using, selling, importing and transferring the covered implementation for the patent term; it excludes unrelated combinations and subsequent independent modifications. Existing downstream patent grants are unaffected.
 
-Instead, You grant StatLine the licenses described below.
+## 6. Representations and moral rights
 
-## 3. Copyright License Grant
+Contributor represents that they have authority to sign and convey the specified rights, have obtained necessary employer or co-owner permissions, and have disclosed known third-party terms and restrictions. Contributor makes no representation that every patent has been investigated. Contributor identifies material produced using third-party tools where applicable terms or provenance create material rights restrictions. To the extent lawful, Contributor waives or agrees not to assert moral rights to interfere with the exercise of assigned rights; required attribution and nonwaivable rights are preserved.
 
-Subject to the terms of this Agreement, You grant StatLine a **perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable** copyright license to:
+## 7. Stewardship and compensation
 
-* use;
-* reproduce;
-* modify;
-* prepare derivative works of;
-* publicly display;
-* publicly perform;
-* distribute;
-* sublicense; and
-* relicense
+Company may accept, reject, edit, discontinue, publish or alternatively license accepted Contributions as rights permit. Company is not obliged to incorporate, maintain or pay for a Contribution absent a separate signed agreement. No employment, agency, partnership or endorsement is created. Contributions are supplied as-is, except for the express representations in this agreement.
 
-Your Contributions and derivative works of those Contributions.
+## 8. Acceptance and records
 
-This grant includes the right for StatLine to distribute or incorporate Contributions under:
+This agreement takes effect only when signed by Contributor (or their authorized representative) and accepted in writing by Company. An authenticated electronic signature associated with the exact agreement version and submission identifier is acceptable where legally valid. A blanket agreement may cover later submissions only if those submissions are separately identified and expressly made under it. Company maintains the agreement version, signatory identity, authority, submission references and acceptance date for rights administration. Changes require a new agreement; no retroactive assignment is presumed.
 
-* the Project's current open-source license;
-* future compatible or replacement open-source licenses;
-* commercial or proprietary license terms;
-* hosted or managed commercial services; and
-* other licensing arrangements selected by StatLine.
+## 9. Disputes, survival and contact
 
-You understand that StatLine may therefore make the same or derivative Project material available both through open-source distributions and through commercial products or services.
+Indiana law governs subject to overriding mandatory law. Parties should first seek a good-faith written resolution for 30 days, without preventing urgent relief or mandatory deadlines. Courts with jurisdiction in Indiana may hear unresolved disputes, subject to nonwaivable rights. Assignment, license-back, patent grants, existing grants, warranties and recordkeeping provisions survive acceptance and termination as applicable. Invalid provisions are severable. Contact: support@statline.dev.
 
-Because the license You grant is non-exclusive, You remain free to use, license, sell, modify, or distribute Your original Contributions independently, subject to any rights of third parties.
+## 10. Signature and submission record
 
-## 4. Patent License Grant
-
-Subject to the terms of this Agreement, You grant StatLine and recipients of software distributed or licensed by StatLine a **perpetual, worldwide, non-exclusive, no-charge, royalty-free patent license** under patent claims that:
-
-1. You own or control and have the right to license; and
-2. would necessarily be infringed by Your Contribution alone or by the combination of Your Contribution with the Project as it existed when the Contribution was submitted.
-
-This patent license includes the right to make, have made, use, offer to sell, sell, import, distribute, sublicense, and otherwise exercise rights in the Contribution and relevant Project combination.
-
-If You initiate patent litigation alleging that the Project or a Contribution incorporated into the Project infringes a patent owned or controlled by You, the patent licenses granted by You under this Agreement for the affected Project may terminate as of the date that litigation is filed, to the extent permitted by law.
-
-## 5. Contributor Representations
-
-By submitting a Contribution, You represent that:
-
-* the Contribution is Your original work, or You have sufficient rights to submit it under this Agreement;
-* You have the legal authority to grant the rights described in this Agreement;
-* to Your knowledge, the Contribution does not knowingly infringe the copyright, patent, trademark, trade-secret, confidentiality, or other rights of another person;
-* the Contribution is not subject to an agreement that prevents You from granting the rights described here;
-* if the Contribution includes third-party material, You will identify that material and its applicable license or other restrictions; and
-* if Your employer or another organization owns or may own rights in the Contribution, You have obtained any authorization necessary to submit it.
-
-You are not required to investigate patents or conduct a formal intellectual-property search before contributing.
-
-## 6. Moral Rights
-
-To the maximum extent permitted by applicable law, You waive and agree not to assert against StatLine or lawful recipients of the Project any moral rights You may have in Your Contributions, including rights of attribution or integrity.
-
-Where applicable law does not permit a moral right to be waived, You agree, to the maximum extent permitted by law, not to exercise or assert that right in a manner that would interfere with the licenses granted under this Agreement.
-
-Nothing in this section prevents StatLine from providing attribution where required by an applicable license or where StatLine chooses to do so.
-
-## 7. Project Licensing and Stewardship
-
-The Project is currently distributed under the **GNU Affero General Public License version 3 or later (AGPL-3.0-or-later)**, unless otherwise identified for a particular component.
-
-StatLine may change, add, or offer alternative licensing arrangements for Contributions where permitted by the rights granted under this Agreement.
-
-StatLine is not required to:
-
-* accept a Contribution;
-* include an accepted Contribution in a release;
-* continue using a Contribution;
-* maintain a Contribution;
-* distribute every Contribution under every license StatLine offers; or
-* provide compensation for a Contribution unless separately agreed in writing.
-
-Acceptance of a Contribution does not create an employment, partnership, agency, joint venture, or other fiduciary relationship between You and StatLine.
-
-## 8. Adapters and Organization Integrations
-
-Adapters and related configuration intentionally submitted for inclusion in the public StatLine Project may constitute Contributions under this Agreement.
-
-StatLine's standard Organization Adapter model is public and open source. An Adapter initially created for or associated with a particular Organization may therefore become part of the public StatLine Project.
-
-However, payment of an implementation or Subscription Fee does not by itself make an Organization a Contributor under this Agreement.
-
-Customer data, proprietary Organization materials, private Organization Profile configuration, billing information, credentials, and other materials supplied solely for operation of a managed StatLine integration are not Contributions merely because StatLine receives or processes them.
-
-Private, proprietary, exclusive, or specially licensed development may instead be governed by a separate written agreement.
-
-## 9. Corporate and Employer Contributions
-
-If You submit a Contribution on behalf of an employer, company, league, organization, or other legal entity, You represent that You have authority to grant the rights described in this Agreement on that entity's behalf.
-
-StatLine may require a separate corporate contribution agreement, written authorization, or other documentation where ownership or authority is unclear or where the scope of organizational contributions warrants additional documentation.
-
-## 10. Trademarks
-
-This Agreement grants no license or ownership interest in the **StatLine** name, logos, trade dress, or other StatLine trademarks.
-
-You may make accurate factual references to StatLine and to Your Contributions, subject to applicable law and the **StatLine Trademark Policy**.
-
-Submitting or having a Contribution accepted does not authorize You to use StatLine branding for an independent product, service, fork, company, or project.
-
-## 11. No Warranty for Contributions
-
-Except where separately agreed in writing, You provide Your Contributions **“AS IS”**, without warranties or conditions of any kind.
-
-You are not required to provide support, maintenance, updates, or documentation for Your Contribution after submission.
-
-This section does not limit the representations concerning Your authority and rights in Section 5.
-
-## 12. Privacy and Contribution Records
-
-StatLine may retain information reasonably necessary to document acceptance of this Agreement and the provenance of Contributions, including Your name, username, email address, source-control identity, Contribution history, and record of assent.
-
-Public Contributions and associated source-control history may remain publicly available as part of the Project.
-
-Personal information associated with the contribution process is otherwise handled in accordance with the StatLine Privacy Policy where applicable.
-
-## 13. Acceptance
-
-You must accept this Agreement through a method approved by StatLine before StatLine treats Contributions requiring a CLA as covered by this Agreement.
-
-Approved methods may include:
-
-* electronic signature;
-* an authenticated click-through or checkbox acceptance;
-* a CLA management or source-control integration;
-* written acceptance associated with Your source-control identity; or
-* another method StatLine designates for recording assent.
-
-After You accept this Agreement, later Contributions submitted through an identity reasonably associated with that acceptance are covered by this Agreement unless StatLine agrees otherwise in writing.
-
-Submitting code or opening a pull request **without completing an applicable required CLA acceptance process does not, by itself, obligate StatLine to accept the Contribution**.
-
-## 14. Term and Survival
-
-The licenses granted for Contributions submitted while this Agreement is in effect are perpetual and irrevocable except to the limited extent expressly provided in the patent-termination provision.
-
-Stopping future Contributions or ending Your participation in the Project does not revoke rights already granted for previously submitted Contributions.
-
-## 15. Entire Agreement and Changes
-
-This Agreement governs the intellectual-property rights granted to StatLine for Contributions covered by it.
-
-StatLine may publish an updated CLA for future Contributions. A materially revised CLA will not retroactively alter the rights governing Contributions already submitted unless You separately agree to the revised terms.
-
-If any provision of this Agreement is unenforceable, the remaining provisions will remain effective to the maximum extent permitted by law.
-
-## 16. Contact
-
-Questions concerning this Agreement may be sent to:
-
-**[support@statline.dev](mailto:support@statline.dev)**
+- Contributor legal name / entity: ____________________
+- Authorized signatory and capacity (if applicable): ____________________
+- Contact email: ____________________
+- Repository and contribution identifiers (PR, commit, or patch digest): ____________________
+- Background/third-party exclusions and applicable terms (or none): ____________________
+- Contributor signature and date: ____________________
+- StatLine, Inc. authorized acceptance, capacity and date: ____________________

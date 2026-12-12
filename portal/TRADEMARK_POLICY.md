@@ -1,10 +1,10 @@
 # StatLine™ Trademark Policy
 
-## Effective Date: August 31, 2026
+## Proposed revision for StatLine 4.0.0rc7
 
 This Trademark Policy governs use of the **StatLine** name, StatLine logos, and other branding used to identify the StatLine project, software, and services.
 
-StatLine software may be separately distributed under open-source licenses, including the GNU Affero General Public License version 3 or later (AGPL-3.0-or-later). Open-source software rights do **not** automatically grant rights to use StatLine trademarks, logos, or branding.
+StatLine software may be separately distributed under applicable software licenses, including SIUL-O-1.0 and previously granted AGPL licenses. Software license rights do **not** automatically grant rights to use StatLine trademarks, logos, or branding.
 
 ## 1. StatLine Marks
 
@@ -24,7 +24,7 @@ Examples of generally permitted uses include:
 * accurately identifying software as compatible with StatLine;
 * accurately stating that a project is based on, derived from, or a fork of StatLine;
 * referring to an Adapter as an “Adapter for StatLine”;
-* identifying an Organization Adapter by the Organization it supports, such as the “EBA Adapter for StatLine”;
+* identifying an Organization Adapter by the Organization it supports, such as the “Example League Adapter for StatLine”;
 * linking to the official StatLine project or Documentation; and
 * accurately describing a product or workflow as using StatLine.
 
@@ -52,17 +52,17 @@ An Organization may accurately describe a public Organization Adapter developed 
 
 For example, an Organization may use descriptions such as:
 
-* “EBA Adapter for StatLine”;
-* “EBA rankings powered by StatLine”; or
-* “StatLine integration for EBA.”
+* “Example League Adapter for StatLine”;
+* “Example League rankings powered by StatLine”; or
+* “StatLine integration for the synthetic sample models.”
 
 Such descriptions do not grant the Organization exclusive trademark rights in StatLine and do not authorize the Organization to rename its own independent product or service “StatLine.”
 
-The fact that an Organization Adapter is publicly available under an open-source license does not grant additional rights to use StatLine branding.
+The fact that an Organization Adapter is publicly available under an applicable software license does not grant additional rights to use StatLine branding.
 
 ## 5. Forks and Modified Versions
 
-You may modify or redistribute StatLine software to the extent permitted by its applicable open-source license.
+You may modify or redistribute StatLine software to the extent permitted by its applicable software license.
 
 However, unless StatLine gives you written permission, a modified version, fork, hosted deployment, derivative product, or competing service may not use **StatLine** or a confusingly similar mark as its own product, service, business, project, or distribution name.
 
@@ -101,21 +101,21 @@ Permission to refer to StatLine by name does not automatically include permissio
 
 ## 8. Contributions
 
-Contributions to StatLine are governed by the applicable open-source license and the StatLine Contributor License Agreement or other contribution terms in effect when the contribution is submitted.
+Contributions to StatLine are governed by the applicable software license and the StatLine Contributor License Agreement or other contribution terms in effect when the contribution is submitted.
 
-Contributors retain any intellectual-property rights they retain under those agreements but grant StatLine the rights stated in the applicable contribution agreement.
+For official upstream acceptance, ownership and license-back rights are determined by the applicable signed contribution agreement. Independent use or submission without a signed assignment does not transfer ownership.
 
 Submitting a contribution does not grant the contributor any ownership of or independent rights to use StatLine trademarks, logos, or branding.
 
 Contributors may make reasonable factual references to StatLine and their contributions consistent with this Policy.
 
-## 9. No Effect on Open-Source Rights
+## 9. No Effect on Software License Rights
 
-This Trademark Policy governs trademarks and branding. It is not intended to restrict rights granted under the applicable open-source copyright license.
+This Trademark Policy governs trademarks and branding. It is not intended to restrict rights granted under the applicable software copyright license.
 
-A person may exercise rights granted by the AGPL or another applicable license without obtaining trademark permission, provided that any use of StatLine trademarks complies with this Policy and applicable trademark law.
+A person may exercise rights granted by SIUL-O-1.0, the AGPL or another applicable license without obtaining trademark permission, provided that any use of StatLine trademarks complies with this Policy and applicable trademark law.
 
-If removing or replacing StatLine branding is reasonably necessary to distribute a modified version under a different identity, doing so does not affect the underlying open-source license rights.
+If removing or replacing StatLine branding is reasonably necessary to distribute a modified version under a different identity, doing so does not affect the underlying software-license rights.
 
 ## 10. Permission Requests
 
