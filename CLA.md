@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to StatLine.
 
 This Contributor License Agreement (“Agreement”) is between you (“Contributor”)
-and StatLine LLC (in formation) (“We”), and applies to all contributions made
+and StatLine, Inc. (“We”), and applies to all contributions made
 to the StatLine project.
 
 ## 1. Grant of Rights
