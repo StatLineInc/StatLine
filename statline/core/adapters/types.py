@@ -3,26 +3,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from dataclasses import field as dc_field
-from typing import Literal, Optional, TypeAlias, Union, cast
+from typing import Literal, TypeAlias, cast
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Typed "YAML value" (instead of Any)
 # ──────────────────────────────────────────────────────────────────────────────
 
-JSONScalar: TypeAlias = Union[str, int, float, bool, None]
-JSONValue: TypeAlias = Union[
-    JSONScalar, list["JSONValue"], dict[str, "JSONValue"]
-]  # ok for IO/boundaries
+JSONScalar: TypeAlias = str | int | float | bool | None
+JSONValue: TypeAlias = (
+    JSONScalar | list["JSONValue"] | dict[str, "JSONValue"]
+)  # ok for IO/boundaries
 
 # Tool-friendly metadata values (NON-RECURSIVE: avoids Pylance "partially unknown")
 MetaScalar: TypeAlias = JSONScalar
-MetaValue: TypeAlias = Union[
-    MetaScalar,
-    list[MetaScalar],
-    dict[str, MetaScalar],
-]
+MetaValue: TypeAlias = MetaScalar | list[MetaScalar] | dict[str, MetaScalar]
 
-Number: TypeAlias = Union[int, float]
+Number: TypeAlias = int | float
 Clamp: TypeAlias = tuple[float, float]
 
 
@@ -97,9 +93,9 @@ class SourceSpec:
     #   { expr: "a+b" }       → kind=expr
     #   { const: 1.0 }        → kind=const
     kind: SourceKind
-    field: Optional[str] = None
-    expr: Optional[str] = None
-    const: Optional[float] = None
+    field: str | None = None
+    expr: str | None = None
+    const: float | None = None
 
 
 TransformKind: TypeAlias = Literal["expr", "affine", "scale", "clip", "round", "custom"]
@@ -121,10 +117,10 @@ ScoreKind: TypeAlias = Literal["affine", "window"]
 @dataclass(frozen=True, slots=True)
 class MetricSpec:
     key: str
-    source: Optional[SourceSpec] = None
-    transform: Optional[TransformSpec] = None
-    clamp: Optional[Clamp] = None
-    bucket: Optional[str] = None
+    source: SourceSpec | None = None
+    transform: TransformSpec | None = None
+    clamp: Clamp | None = None
+    bucket: str | None = None
     invert: bool = False
 
 
@@ -135,9 +131,9 @@ class EffSpec:
     attempt: str
     bucket: str
     min_den: float = 1.0
-    clamp: Optional[Clamp] = None
+    clamp: Clamp | None = None
     invert: bool = False
-    transform: Optional[TransformSpec] = None
+    transform: TransformSpec | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,14 +142,14 @@ class ScoreProfileSpec:
     weights_profile: str  # must exist in AdapterSpec.weights
 
     # affine params
-    lo: Optional[float] = None
-    hi: Optional[float] = None
+    lo: float | None = None
+    hi: float | None = None
 
     # window params
-    out_lo: Optional[float] = None
-    out_hi: Optional[float] = None
-    pct_lo: Optional[float] = None
-    pct_hi: Optional[float] = None
+    out_lo: float | None = None
+    out_hi: float | None = None
+    pct_lo: float | None = None
+    pct_hi: float | None = None
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -228,7 +224,7 @@ class AdapterSpec:
 class ValidationIssue:
     path: str
     message: str
-    hint: Optional[str] = None
+    hint: str | None = None
 
 
 class AdapterValidationError(ValueError):
@@ -326,18 +322,18 @@ def validate_adapter(spec: AdapterSpec) -> None:
 
 
 __all__ = [
-    "JSONValue",
-    "DimensionSpec",
-    "SniffSpec",
-    "FilterSpec",
+    "AdapterSpec",
+    "AdapterValidationError",
     "BucketSpec",
+    "DimensionSpec",
+    "EffSpec",
+    "FilterSpec",
+    "JSONValue",
+    "MetricSpec",
+    "ScoreProfileSpec",
+    "SniffSpec",
     "SourceSpec",
     "TransformSpec",
-    "MetricSpec",
-    "EffSpec",
-    "ScoreProfileSpec",
-    "AdapterSpec",
     "ValidationIssue",
-    "AdapterValidationError",
     "validate_adapter",
 ]

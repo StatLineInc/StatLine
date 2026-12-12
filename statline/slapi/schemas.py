@@ -1,22 +1,23 @@
 # statline/slapi/schemas.py
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, Mapping, Optional, Sequence, Union
+from collections.abc import Mapping, Sequence
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict
 
 Row = Mapping[str, Any]
 Rows = Sequence[Row]
 
-Weights = Dict[str, float]  # bucket -> weight
-WeightsArg = Union[str, Weights]  # preset name OR bucket->weight override
+Weights = dict[str, float]  # bucket -> weight
+WeightsArg = str | Weights  # preset name OR bucket->weight override
 
-Penalties = Dict[str, float]  # bucket -> penalty (0..1)
-Output = Dict[str, Any]
-Filters = Dict[str, Any]
+Penalties = dict[str, float]  # bucket -> penalty (0..1)
+Output = dict[str, Any]
+Filters = dict[str, Any]
 
-Caps = Dict[str, float]
-Context = Dict[str, Dict[str, float]]
+Caps = dict[str, float]
+Context = dict[str, dict[str, float]]
 
 
 class SniffIn(BaseModel):
@@ -42,16 +43,16 @@ class ScoreRowIn(BaseModel):
     row: Row
 
     # v2.1 preferred:
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
-    filters: Optional[Filters] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
+    filters: Filters | None = None
 
     # v2.0 legacy (kept for compatibility):
-    weights_override: Optional[Union[Weights, str]] = None
+    weights_override: Weights | str | None = None
 
-    context: Optional[Context] = None
-    caps_override: Optional[Caps] = None
+    context: Context | None = None
+    caps_override: Caps | None = None
 
 
 class ScoreBatchIn(BaseModel):
@@ -59,15 +60,15 @@ class ScoreBatchIn(BaseModel):
     adapter: str
     rows: Rows
 
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
-    filters: Optional[Filters] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
+    filters: Filters | None = None
 
-    weights_override: Optional[Union[Weights, str]] = None
+    weights_override: Weights | str | None = None
 
-    context: Optional[Context] = None
-    caps_override: Optional[Caps] = None
+    context: Context | None = None
+    caps_override: Caps | None = None
 
 
 class PriSingleIn(BaseModel):
@@ -75,13 +76,13 @@ class PriSingleIn(BaseModel):
     adapter: str
     row: Row  # NOTE: mapped metrics for /v2/calc/pri
 
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
 
-    weights_override: Optional[Union[Weights, str]] = None
-    context: Optional[Context] = None
-    caps_override: Optional[Caps] = None
+    weights_override: Weights | str | None = None
+    context: Context | None = None
+    caps_override: Caps | None = None
 
 
 class PriBatchIn(BaseModel):
@@ -89,11 +90,11 @@ class PriBatchIn(BaseModel):
     adapter: str
     rows: Rows  # NOTE: mapped metrics for /v2/calc/pri/batch
 
-    weights: Optional[WeightsArg] = None
-    penalties_override: Optional[Penalties] = None
-    output: Optional[Output] = None
+    weights: WeightsArg | None = None
+    penalties_override: Penalties | None = None
+    output: Output | None = None
 
-    weights_override: Optional[Union[Weights, str]] = None
-    context: Optional[Context] = None
+    weights_override: Weights | str | None = None
+    context: Context | None = None
     caps_mode: str = "batch"  # "batch" | "clamps"
-    caps_override: Optional[Caps] = None
+    caps_override: Caps | None = None

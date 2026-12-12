@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "3.0.0"
+__version__ = "3.0.1"
 
 from statline.datasets import (
     dataset_root,
@@ -25,10 +25,10 @@ from statline.public import (
 )
 
 __all__ = [
-    "__version__",
     "CompiledAdapter",
     "Row",
     "Rows",
+    "__version__",
     "dataset_root",
     "iter_dataset",
     "list_adapters",

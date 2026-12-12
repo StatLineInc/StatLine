@@ -98,7 +98,8 @@ def _click_help(command: click.Command, info_name: str) -> str:
     try:
         ctx = click.Context(command, info_name=info_name)
         return command.get_help(ctx)
-    except Exception:
+    # Preserve fallback help text for commands that fail to render.
+    except Exception:  # noqa: BLE001
         return command.help or ""
 
 

@@ -1,15 +1,13 @@
-from typing import Any, ClassVar, Dict, Generic, TypeVar
+from typing import Any, ClassVar, Generic, TypeVar
 
-T = TypeVar("T")
+_T = TypeVar("_T")
 
 class BaseModel:
-    model_config: ClassVar[Dict[str, Any]]
+    model_config: ClassVar[dict[str, Any]]
     __root__: Any
 
-T_co = TypeVar("T_co", covariant=True)
-
 def Field(*args: Any, **kwargs: Any) -> Any: ...
-def ConfigDict(**kwargs: Any) -> Dict[str, Any]: ...
+def ConfigDict(**kwargs: Any) -> dict[str, Any]: ...
 
-class RootModel(Generic[T], BaseModel):
-    root: T
+class RootModel(BaseModel, Generic[_T]):
+    root: _T

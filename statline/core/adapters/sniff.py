@@ -1,13 +1,13 @@
 # statline/core/adapters/sniff.py
 from __future__ import annotations
 
-from typing import Iterable, List
+from collections.abc import Iterable
 
 from . import registry
 from .hooks import get as get_hooks
 
 
-def sniff_adapters(headers: Iterable[str]) -> List[str]:
+def sniff_adapters(headers: Iterable[str]) -> list[str]:
     """
     Return adapter keys that "match" a set of headers.
 
@@ -20,7 +20,7 @@ def sniff_adapters(headers: Iterable[str]) -> List[str]:
     if not hset:
         return []
 
-    out: List[str] = []
+    out: list[str] = []
     seen: set[str] = set()
 
     for name in registry.list_names():
@@ -37,7 +37,7 @@ def sniff_adapters(headers: Iterable[str]) -> List[str]:
                     seen.add(lk)
                     out.append(k)
                 continue
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             # Sniff hooks must never be allowed to break adapter selection
             pass
 
@@ -45,7 +45,7 @@ def sniff_adapters(headers: Iterable[str]) -> List[str]:
         # but keep dict support for older/custom adapters.
         sniff_meta = getattr(adp, "sniff", None)
 
-        def _sniff_values(name: str) -> list[object]:
+        def _sniff_values(name: str, sniff_meta: object = sniff_meta) -> list[object]:
             if isinstance(sniff_meta, dict):
                 val = sniff_meta.get(name)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
             else:

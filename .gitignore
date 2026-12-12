@@ -135,3 +135,8 @@ settings.local.*
 *.swp
 *.dump
 *.dmp
+
+# StatLine runtime artifacts
+statline/log/slapi.*.log
+statline/secrets/
+.venv/

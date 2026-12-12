@@ -1,28 +1,29 @@
-# 3) Acceptable Use Policy (AUP)
+# StatLine Acceptable Use Policy
 
-**This AUP is incorporated into the ToS and governs use of the Service.**
+## Version 1.0 · Proposed for adoption with StatLine 3.0.1
 
-## Prohibited Conduct
+This policy governs use of the official hosted Services, accounts, API, managed integrations and support operated by StatLine, Inc. (Company). It supplements the [Terms of Service](tos.md) and applies to access to those resources, not independent exercise of permissions under SIUL-O-1.0 or any other applicable software license. Independent forks, commercial use, authorized testing, sharing and deployment remain governed by the applicable license and law.
 
-1. **Auth/Rate Evasion** – sharing keys, rotating throwaway accounts, or caching tricks to bypass limits.
-2. **Abuse** – scraping/hammering, flooding endpoints, or stress-testing without written approval.
-3. **Security Violations** – malware, probing, exfiltration attempts, SSRF/RCE, credential stuffing.
-4. **Unlawful Content** – infringing, privacy‑violating, or otherwise illegal material.
-5. **Regulated Uses** – operating or aiding regulated gambling or other regulated activities without licenses and compliance measures.
-6. **Misrepresentation** – presenting outputs as official rankings/endorsements or using our marks without permission.
-7. **Data Misuse** – submitting personal data you lack rights to process; ignoring deletion/retention obligations.
+## 1. Authorized access and credentials
 
-## Automation & Fair Usage
+Use only resources, accounts, devices and scopes you are authorized to access. Protect credentials, do not expose or transfer them without authorization, and report suspected compromise promptly. Do not impersonate other users, access another organization's data, bypass authentication or entitlement controls, or misuse privileges. Authorized integrations and secondary clients may use documented interfaces within granted permissions.
 
-* Respect rate limits and retry guidance (jittered backoff on 429/5xx).
-* Implement client‑side caching per headers; no cache‑busting to gain throughput.
-* Pin SDK versions; avoid hot‑loop polling.
-* CSV/batch uploads must be well‑formed and within documented size rows/limits.
+## 2. Reliability and security
 
-## Research & Testing
+Do not attack, disrupt, overload or interfere with the official Services; exploit vulnerabilities without authorization; deploy malicious code; extract nonpublic credentials or data; circumvent rate limits; or interfere with logging, monitoring or other users. Automation must respect documented limits and applicable agreements. Normal documented API use, permitted integration, and authorized security research are not prohibited by this policy. Good-faith vulnerability reports may be submitted privately to <support@statline.dev>. Do not access unrelated data, cause avoidable damage, or publicly disclose secrets; coordinate testing of hosted systems in advance where authorization is needed. Nothing restricts lawful testing of independently controlled software under the software license.
 
-Security testing requires **written permission**. We support responsible disclosure via **[support@statline.dev](mailto:support@statline.dev)**.
+## 3. Data and intellectual property
 
-## Enforcement
+Submit only data, code and materials you are authorized to process and share. Respect confidentiality, privacy, intellectual property, competition rules and applicable third-party obligations. Do not submit private keys, unauthorized datasets, unlawful content or malicious StatPacks. Do not publish customer data through public source or adapter repositories without appropriate authorization. Do not falsely imply Company sponsorship, certification or endorsement of scoring outcomes or affiliations; truthful references, attribution and permitted independent branding remain governed by law and the applicable license.
 
-We may throttle, suspend, or **revoke** keys; block IPs; or take legal action. We may notify affected parties where legally required.
+## 4. Unlawful uses
+
+Do not use official Services for unlawful purposes, fraud, harassment, discriminatory unlawful conduct, infringement, unauthorized surveillance or access, or violations of applicable sanctions and export controls. Users are responsible for ensuring appropriate human review and lawful use of scoring outcomes.
+
+## 5. Enforcement and appeals
+
+Company may investigate reasonable indications of misuse and proportionately restrict, revoke or suspend hosted access, credentials, integrations or accounts where needed to address security, legal obligations, contractual violations or harm. Notice and an opportunity to remedy will be provided where reasonably practicable and consistent with security and legal requirements. Urgent action may occur without prior notice. Users may request review through <support@statline.dev>. Do not evade a valid hosted-access restriction by creating replacement accounts or using others' credentials. Hosted enforcement does not revoke independently granted software rights; software-license remedies are governed by that license and applicable law.
+
+## 6. Changes and contact
+
+Material revisions will be published and notified as required. Changes apply prospectively to hosted access, not to existing software-license grants. Contact <support@statline.dev> for questions or security reports.

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -22,7 +21,7 @@ class SlapiConfig:
     port: int = 8000
 
     # Security / auth (optional, future use)
-    api_key: Optional[str] = None
+    api_key: str | None = None
 
     # Debugging
     debug: bool = False
@@ -56,7 +55,7 @@ def _parse_bool(val: str | None, default: bool) -> bool:
 
 
 # Singleton accessor (lazy-loaded)
-_config: Optional[SlapiConfig] = None
+_config: SlapiConfig | None = None
 
 
 def get_config() -> SlapiConfig:
@@ -66,4 +65,4 @@ def get_config() -> SlapiConfig:
     return _config
 
 
-__all__ = ["SlapiConfig", "load_config", "get_config"]
+__all__ = ["SlapiConfig", "get_config", "load_config"]

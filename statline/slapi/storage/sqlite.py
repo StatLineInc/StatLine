@@ -3,9 +3,9 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional
 
 
 # -----------------------------------------------------------------------------
@@ -116,7 +116,7 @@ def connect(
         # Read-only connections (always via URI)
         if isinstance(base, str) and base.startswith("file:"):
             uri = base
-            p_for_fallback: Optional[Path] = None
+            p_for_fallback: Path | None = None
         elif isinstance(base, str) and base == ":memory:":
             # RO memory → shared cache alias; still a URI
             uri = "file::memory:?cache=shared&mode=ro"
@@ -171,7 +171,7 @@ def get_conn(
 
 
 @contextmanager
-def transaction(conn: sqlite3.Connection, name: Optional[str] = None) -> Iterator[None]:
+def transaction(conn: sqlite3.Connection, name: str | None = None) -> Iterator[None]:
     sp = name or f"sp_{id(conn)}_{os.getpid()}"
     try:
         conn.execute(f"SAVEPOINT {sp}")

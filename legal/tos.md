@@ -1,119 +1,67 @@
-# 1) Terms of Service (ToS)
+# StatLine Terms of Service
 
-## 1. Acceptance
+## Version 1.0 · Proposed for adoption with StatLine 3.0.1
 
-By obtaining or using a **REGKEY** or **API Access Token**, installing SDKs, or accessing the Service, you accept these Terms. If you use the Service for an organization, you represent you have authority to bind it; "you" includes that organization.
+These Terms govern the official hosted services and commercial relationships of StatLine, Inc., an Indiana corporation ("Company," "we," "us"). They include hosted Gateway/API access, managed organization profiles, integration and implementation services, support and related paid services (Services), including supported SADE integrations. The [Acceptable Use Policy](aup.md) governs hosted access; the [Privacy Policy](privacypolicy.md) describes personal-information handling. Separate signed agreements govern their specific subject matter. The software license is a separate grant.
 
-## 2. Key Concepts
+## 1. Acceptance and authority
 
-* **REGKEY** – A registration key issued by Company that governs access and plan scope.
-* **API Access Token** – A credential that corresponds to and is governed by an active REGKEY.
-* **Adapter** – A versioned spec/config enabling PRI scoring for a dataset or title.
-* **PRI** – Player Rating Index produced by SLAPI. Current normalized range: **55–99**.
-* **Content** – Data you submit to or retrieve from the Service (including inputs, outputs, logs).
-* **Documentation** – Official docs, policies, and examples we publish.
+By affirmatively accepting these Terms, enrolling under them or purchasing Services after receiving reasonable notice, you agree to them. If acting for an organization, you represent authority to bind it for that transaction. You must have legal capacity to enter the agreement. Merely downloading, inspecting, modifying, sharing or independently deploying licensed source code is not acceptance of these hosted-service Terms.
 
-## 3. Eligibility & Compliance
+## 2. Software license and service boundary
 
-* You must be **13+**; if under 18, you confirm parental/guardian consent.
-* You are responsible for compliance with local laws. **No use for regulated gambling** or other regulated activity without all required licenses and compliance controls.
-* Prohibited jurisdictions and sanctioned entities may not use the Service.
+StatLine software and related material expressly designated by authorized rights holders under the StatLine, Inc. Universal License — Open, Version 1.0 (SIUL-O-1.0) are governed by that license. It permits commercial and noncommercial activities subject to its applicable conditions, including source-supply requirements for Sharing and public corresponding-source and notice requirements for Internal or External Deployment as defined there. Personal Use, Research and private modification are treated as provided in the license. SIUL-O-1.0 is not OSI-approved. Refer to the verbatim license rather than this summary for operative terms.
 
-## 4. Accounts, Credentials & Security
+Previously granted licenses and third-party terms remain effective. These Terms do not impose additional conditions on the exercise of software-license rights, require purchase or registration for independent use, or revoke compliant downstream rights. Independent commercial operators and forks do not require Company permission merely to exercise licensed rights. A separate negotiated alternative license may be available only for rights Company controls; it is not mandatory to exercise SIUL-O-1.0 permissions. The signed CLA governs voluntary acceptance of upstream contributions, not independent modifications or operation.
 
-* Keep REGKEYs/tokens confidential. You are responsible for all activity under your credentials.
-* Keys are **non-transferable**; scope may be limited to an org, project, or environment.
-* Suspected compromise: notify **[support@statline.dev](mailto:support@statline.dev)** immediately.
-* We may require re-verification, rotate keys, or impose additional controls for risk.
+Official hosted access, accounts, infrastructure, organization entitlements, implementation, support and trademarks are not granted by the software license. Charges for hosting and services do not create a fee for the software license itself. Company will make the exact covered corresponding source and applicable notices available in accordance with the licenses governing deployed versions, excluding unrelated private material as those licenses permit.
 
-## 5. License to Use the Service
+## 3. Accounts, authorization and organizations
 
-We grant you a **limited, revocable, non-exclusive, non-transferable** license to access and use the Service per these Terms and Documentation. We (and our licensors) retain all rights in the Service, adapters, SDKs, and Documentation. You retain all rights to your **Content**; you grant us a worldwide, royalty‑free license to **process** Content to provide, secure, and improve the Service (including quality, analytics, and abuse prevention).
+You are responsible for authorized users, account accuracy, credential security and actions performed within your granted access. Maintain appropriate administrative contacts, revoke access when personnel leave, and promptly notify us of compromise. Organization profiles, managed adapters, StatPacks and API access are subject to the scope documented in the applicable order or entitlement. You must not claim rights to administer another organization without authority.
 
-## 6. Acceptable Use
+An Organization Profile is a managed selection of adapter, StatPack, scoring defaults, integration and access entitlements; it is distinct from an adapter-defined Score Profile. Entitlements do not make otherwise public material private or exclusive. Enrollment tokens may expire and do not themselves confer continuing API access. API keys and, where required, device credentials are separately validated and may be rotated or revoked for hosted-service purposes.
 
-You may not: (a) bypass auth, rate limits, or metering; (b) share/sublicense keys; (c) scrape/hammer endpoints or build a shadow dataset from outputs in violation of limits; (d) reverse engineer or attempt to extract non-public models/schemas; (e) upload unlawful, infringing, or privacy‑violating data; (f) use the Service to facilitate illegal gambling or any regulated activity without licenses; (g) introduce malware, conduct disruptive testing, or attack the Service; (h) misrepresent outputs as official rankings or endorsements. See **AUP** below (incorporated herein).
+## 4. Services, plans, fees and changes
 
-## 7. Rate Limits, Fair Use & Caching
+Implementation work, subscriptions, special actions and service entitlements are governed by the agreed scope, fees, billing interval, usage limits, renewal and cancellation terms presented before purchase or in a signed order. Taxes may apply. For a standard new paid Organization implementation, the existing one-time implementation fee is USD 249.99 unless the accepted order states a different amount or waiver. Standard implementation covers one initial organization and one standard data source or Adapter integration, including provisioning, access configuration and initial setup where applicable. Additional data sources, bespoke features, exclusive or confidential development and substantial reactivation work may be separately quoted. The fee is nonrefundable once paid except as required by law or where Company determines before material implementation work that it cannot deliver the agreed setup. Restoration without material redevelopment is not ordinarily subject to a second implementation fee. Recurring fees cover the continuing managed Services specified in the order. No charge is imposed solely by these Terms without an accepted purchase or agreement. We may change prospective plans and features with applicable notice; existing commitments remain governed by their terms and law. Refunds, cancellation and any automatic renewal are subject to the agreed terms and nonwaivable consumer protections. No uptime or response time is guaranteed unless agreed in a written SLA. Preview and release-candidate features may be unstable or change.
 
-Default limit: **60 requests/min per key** (unless otherwise stated). We may throttle, queue, or reject requests that degrade stability. Respect cache headers; do not use caching to evade plan limits.
+## 5. Adapters, configurations and customer material
 
-## 8. Revocation, Suspension & Termination
+An organization's submitted data, confidential configurations, and independently owned material remain its property or that of its licensors. You grant Company a limited, nonexclusive license to process submitted material as needed to deliver Services, provide support, secure systems and comply with law. You represent sufficient authority to submit it. We do not obtain ownership merely by processing a dataset or scoring request.
 
-We may suspend or revoke any REGKEY or token at any time for violations, risk, non‑payment, legal requests, or platform integrity. **Revocation immediately invalidates the REGKEY and all associated API tokens.** You may terminate at any time by ceasing use and deleting keys. Sections intended to survive (e.g., §§5, 10–16, 18–23) remain in effect.
+The standard Organization Adapter model is public and non-exclusive where the parties have agreed to public development and the required rights have been verified. Company may distribute its authorized implementation under its applicable software license, and other recipients may exercise that license. An Organization may identify an Adapter as developed for it without gaining exclusive rights. Private, exclusive, bespoke or differently licensed development is a Special Action requiring separate written agreement, and cannot restrict rights already granted to compliant recipients. Public adapter development, upstream contribution, confidential integration and commissioned development are separate arrangements. Material intended for public release must be identified, approved and licensed by authorized rights holders. No organization-specific dataset or confidential logic is automatically published as source. Any assignment or broad relicensing rights must be established by an applicable signed agreement. Software-license requirements apply to covered source, not unrelated personal data or customer materials.
 
-## 9. Changes & Deprecations
+## 6. Scoring and third-party services
 
-We continuously improve the Service and may modify or discontinue features, adapters, or endpoints. Where feasible, we provide **reasonable notice** for materially breaking changes and follow versioning/deprecation windows (see Annex). Your continued use after an update constitutes acceptance.
+Scores, ratings, rankings, explanations, adapters and output depend on inputs, models and configuration. They are analytical tools, not guarantees of correctness or fitness for a competition, employment, financial or other consequential decision. Users remain responsible for validating data and interpreting outputs. Do not falsely represent Company as endorsing or sanctioning a competition, entity or result. Independent third-party APIs, providers and integrations are governed by their terms; Company does not control their availability, restrictions or changes.
 
-## 10. Data, Logs & Privacy
+## 7. Privacy, confidentiality and security
 
-We process operational metadata (timestamps, IP, UA, request metrics, error codes) and minimal request fragments for debugging/quality/security. Details are in the **Privacy Policy**. We do **not** sell personal data.
+We handle personal information as described in the Privacy Policy and applicable agreements. Parties will use reasonable care to protect confidential information and use it only for authorized purposes, subject to lawful disclosures. Public source and information lawfully available without confidentiality restrictions are not confidential merely because they relate to a customer. Applicable source-disclosure obligations cannot be overridden by these Terms; segregate confidential data and independent materials appropriately. Hosted access must comply with the AUP, applicable authorization and law.
 
-## 11. Outputs & Responsibility
+## 8. Intellectual property, attribution and feedback
 
-PRI and other outputs are **estimates** derived from your inputs and adapters. We make **no guarantees** of accuracy, suitability, or compliance with third‑party rules. You are responsible for how you use outputs.
+Except for rights granted by applicable licenses or separate agreements, Company and its licensors retain their rights in Company-owned materials, hosted infrastructure and branding. No trademark right, affiliation or endorsement is implied; truthful identification and statutory rights remain unaffected. Voluntary nonconfidential general feedback may be used without compensation; code, creative work, customer data and intentional upstream submissions are governed by their applicable licenses or agreements.
 
-## 12. Third‑Party Software & Open Source
+## 9. Suspension, termination and data access
 
-SDKs and the Service may include third‑party components licensed under their terms. You agree to those where applicable; notices available upon request.
+You may stop using Services or cancel under applicable order terms. We may proportionately suspend or terminate official hosted access for nonpayment, material breach, security risk, legal requirements or abuse; where practicable, provide notice and an opportunity to remedy. Urgent restrictions may be imposed where justified. You may request review through <support@statline.dev>. Termination does not extinguish existing software-license grants, accrued obligations or independent rights. Data export and deletion requests will be handled under applicable law and agreement, subject to legitimate retention needs.
 
-## 13. Fees & Taxes (if applicable)
+## 10. Disclaimers and liability
 
-You agree to pay applicable fees and taxes under your plan. Failure to pay may result in suspension/revocation. Except as required by law, fees are **non‑refundable**.
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE HOSTED SERVICES ARE PROVIDED "AS IS" AND "AS AVAILABLE," WITHOUT IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT OR UNINTERRUPTED OR ERROR-FREE OPERATION. THIS DOES NOT LIMIT NONWAIVABLE RIGHTS OR EXPRESS WRITTEN COMMITMENTS.
 
-## 14. Support, Uptime & Beta
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, COMPANY IS NOT LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, INCLUDING LOST PROFITS OR BUSINESS INTERRUPTION, ARISING FROM THE HOSTED SERVICES. COMPANY'S AGGREGATE LIABILITY FOR CLAIMS UNDER THESE TERMS IS LIMITED TO THE GREATER OF USD 100 OR FEES PAID BY THE CLAIMANT FOR THE AFFECTED SERVICE IN THE PRECEDING 12 MONTHS. THESE LIMITS DO NOT APPLY TO LIABILITY THAT CANNOT LAWFULLY BE LIMITED. SOFTWARE LICENSE DISCLAIMERS REMAIN SEPARATE.
 
-Unless covered by a written SLA, the Service is provided **without uptime commitments**. Beta/preview features may change or be removed without notice. Support is best‑effort via docs, community, or email.
+## 11. Indemnity
 
-## 15. Security; Vulnerability Disclosure
+To the extent lawful, business customers will indemnify Company for third-party claims and reasonable costs arising from their unlawful content, unauthorized data submission, infringement or material misuse of the hosted Services, subject to prompt notice, reasonable cooperation and control of defense; settlement imposing obligations on Company requires consent. This does not apply to the extent caused by Company's own wrongful conduct or where prohibited by law. No mandatory commercial indemnity is imposed on independent software-license recipients by these Terms.
 
-We employ reasonable technical and organizational measures. Report vulnerabilities to **[support@statline.dev](mailto:support@statline.dev)**; do not publicly disclose without coordination.
+## 12. Disputes and governing law
 
-## 16. IP; Trademarks; Feedback
+Indiana law governs these hosted-service Terms subject to mandatory rights. Before formal proceedings, parties should send written notice and attempt good-faith resolution for 30 days, without preventing urgent relief or compliance with limitations periods. Unless a separate signed agreement states otherwise, eligible small-claims matters and claims for temporary or injunctive relief concerning security, intellectual property or confidential information may be brought before a court of competent jurisdiction. Other hosted-service disputes are resolved by individual binding arbitration administered by the American Arbitration Association under its applicable rules, with venue in Marion County, Indiana unless law or the parties require another location. To the extent lawful, disputes proceed individually rather than as class or representative proceedings; the parties waive jury trial only to the extent enforceable. Where arbitration does not apply, the parties consent to competent state and federal courts in Marion County, Indiana, subject to mandatory consumer protections. The software license's own provisions govern claims arising solely from that license. No waiver of statutory rights is intended.
 
-Our trademarks and branding (including **StatLine**, **SLAPI**, **SLcord**) may not be used without permission. If you provide **Feedback**, you grant us a perpetual, irrevocable, royalty‑free license to use it without restriction.
+## 13. Changes, notices and miscellaneous
 
-## 17. Export & Government Use
-
-You will comply with U.S. and international export control/sanctions laws. The Service is "Commercial Computer Software" and related documentation provided with only those rights specified herein.
-
-## 18. Indemnification
-
-You will defend, indemnify, and hold harmless Company from third‑party claims arising from your Content, use, or violation of these Terms or the AUP.
-
-## 19. Disclaimers
-
-THE SERVICE IS PROVIDED **“AS IS”** AND **“AS AVAILABLE”** WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING **MERCHANTABILITY**, **FITNESS FOR A PARTICULAR PURPOSE**, **NON‑INFRINGEMENT**, OR **ACCURACY**. WE DO NOT WARRANT UNINTERRUPTED OR ERROR‑FREE OPERATION.
-
-## 20. Limitation of Liability
-
-TO THE MAXIMUM EXTENT PERMITTED BY LAW: (A) WE ARE NOT LIABLE FOR **INDIRECT, SPECIAL, INCIDENTAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE** DAMAGES OR LOST PROFITS/GOODWILL/DATA; (B) OUR TOTAL AGGREGATE LIABILITY IS LIMITED TO THE **AMOUNTS YOU PAID IN THE 12 MONTHS** PRIOR TO THE EVENT OR **\$100**, WHICHEVER IS GREATER.
-
-## 21. Dispute Resolution; Class Waiver; Venue
-
-**Arbitration:** Any dispute shall be resolved by **binding arbitration** administered by the **AAA** under its rules. Venue: **Marion County, Indiana, USA**. You and Company **waive jury trial** and agree disputes are brought **individually** (no class/collective/representative actions). If arbitration is unenforceable, exclusive jurisdiction lies in the state and federal courts of Marion County, Indiana.
-
-## 22. Notices
-
-We may provide notices via email, dashboard, or website. Legal notices to Company: **[support@statline.dev](mailto:support@statline.dev)** and our posted mailing address.
-
-## 23. Miscellaneous
-
-No waiver unless in writing. If a provision is unenforceable, the remainder remains effective. You may not assign without consent; we may assign to an affiliate/successor. These Terms, the Privacy Policy, Documentation, and any order form/SLA form the **entire agreement**.
-
-### Annex — API & Adapter Operational Terms
-
-1. **PRI Scale:** Normalized 55–99; any change is versioned at the adapter level.
-2. **Versioning:** Semantic where feasible (`MAJOR.MINOR.PATCH`). Breaking changes in MAJOR; deprecations target **≥60 days** notice unless security requires faster action.
-3. **Filters & Output Toggles:** Availability may vary by adapter; documented per adapter schema.
-4. **Revocation Mechanics:** Revocation immediately invalidates the REGKEY and all derived tokens; clients must handle 401/403 and rotate.
-5. **SDKs (incl. SLcord):** Provided “as is.” Pin versions, implement retries with jittered backoff, and respect rate‑limit headers.
-
-## One‑Page Summary (Non‑Binding)
-
-* Don’t share keys or bypass limits; violations lead to **fast revocation**.
-* We process minimal data to run, secure, and improve the Service; we don’t sell personal data.
-* Outputs are estimates; you own your inputs/outputs; our liability is capped.
-* Disputes go to AAA arbitration in Marion County, IN; no class actions.
-* We can update features and policies; we’ll post effective dates and reasonable deprecations.
+Revised Terms apply prospectively after appropriate notice and acceptance where required. They do not alter prior software grants or signed agreements. Unenforceable provisions are severable; failure to enforce is not a waiver. Provisions concerning accrued fees, data obligations, confidentiality, intellectual property, disclaimers, liability and disputes survive as applicable. Notices and questions may be sent to [support@statline.dev](mailto:support@statline.dev).

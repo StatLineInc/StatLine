@@ -1,8 +1,6 @@
 # statline/core/adapters/__init__.py
 from __future__ import annotations
 
-from typing import Dict
-
 from .compile import CompiledAdapter
 from .registry import list_names, load, refresh  # canonical YAML registry API
 from .sniff import sniff_adapters
@@ -32,7 +30,7 @@ def load_adapter(name: str) -> CompiledAdapter:
     return load(name)
 
 
-def supported_adapters() -> Dict[str, str]:
+def supported_adapters() -> dict[str, str]:
     """
     Return a mapping of adapter key/alias -> canonical primary key.
 
@@ -47,7 +45,7 @@ def supported_adapters() -> Dict[str, str]:
     - Keys are lowercased.
     - Values are the adapter's primary key (as declared in the spec).
     """
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for primary in list_names():
         adp = load(primary)
         out[adp.key.lower()] = adp.key
@@ -57,14 +55,14 @@ def supported_adapters() -> Dict[str, str]:
 
 
 __all__ = [
+    "Adapter",
     # Types
     "CompiledAdapter",
-    "Adapter",
     # Primary API
     "list_names",
     "load",
-    "refresh",
-    "supported_adapters",
     "load_adapter",
+    "refresh",
     "sniff_adapters",
+    "supported_adapters",
 ]

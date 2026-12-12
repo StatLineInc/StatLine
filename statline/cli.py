@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from collections import defaultdict
+from collections.abc import Generator, Iterable, Mapping
 
 # ── stdlib ────────────────────────────────────────────────────────────────────
 from dataclasses import dataclass
@@ -24,18 +25,8 @@ from os import getenv
 from pathlib import Path
 from typing import (
     Any,
-    DefaultDict,
-    Dict,
-    Generator,
-    Iterable,
-    List,
     Literal,
-    Mapping,
-    Optional,
     TextIO,
-    Tuple,
-    TypedDict,
-    Union,
     cast,
 )
 from urllib.parse import urlencode
@@ -49,7 +40,7 @@ from statline.core.calculator import score_rows_from_raw
 
 # ── CLI versioning ────────────────────────────────────────────────────────────
 
-CLI_VERSION = "3.0.0"
+CLI_VERSION = "3.0.1"
 CLI_NAME = "StatLine UX"
 
 # ── HTTP backend (quiet for type checkers) ────────────────────────────────────
@@ -61,7 +52,7 @@ try:
 
     _http = _httpx
     _http_lib = "httpx"
-except Exception:  # pragma: no cover
+except Exception:  # noqa: BLE001  # pragma: no cover
     try:
         import requests as _requests  # pyright: ignore[reportMissingModuleSource]
     except Exception as _e:  # extremely defensive; shouldn't happen in prod
@@ -133,11 +124,11 @@ def _normalize_ip(ip: Any) -> str:
     return s
 
 
-def _collapse_audit_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    out: List[Dict[str, Any]] = []
+def _collapse_audit_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     i = 0
 
-    def keyish(r: Dict[str, Any]) -> Tuple[Any, Any, Any, Any]:
+    def keyish(r: dict[str, Any]) -> tuple[Any, Any, Any, Any]:
         return (r.get("ts"), r.get("subject"), r.get("ip"), r.get("event"))
 
     while i < len(rows):
@@ -199,7 +190,7 @@ def suppress_duplicate_banner_stdout() -> Generator[None, None, None]:
 
         def write(self, s: str) -> int:
             self._buf += s
-            out: List[str] = []
+            out: list[str] = []
             while True:
                 if "\n" not in self._buf:
                     break
@@ -225,7 +216,7 @@ def suppress_duplicate_banner_stdout() -> Generator[None, None, None]:
         def isatty(self) -> bool:
             try:
                 return self._u.isatty()
-            except Exception:
+            except Exception:  # noqa: BLE001  # Nonstandard output streams
                 return False
 
     orig: TextIO = sys.stdout
@@ -236,7 +227,7 @@ def suppress_duplicate_banner_stdout() -> Generator[None, None, None]:
     finally:
         try:
             filt.flush()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110  # Best-effort stream cleanup
             pass
         sys.stdout = orig
 
@@ -257,19 +248,20 @@ def _log_note(path: Path, line: str) -> None:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
             f.write(line.rstrip() + "\n")
-    except Exception:
-        # Logging must never crash the CLI
-        pass
+    except (OSError, UnicodeError, ValueError):
+        import logging
+
+        logging.getLogger(__name__).warning("Unable to write local diagnostic note.")
 
 
-def _local_adapter_names() -> List[str]:
+def _local_adapter_names() -> list[str]:
     """List locally-available adapters for demo/fallback."""
     try:
         from statline.core.adapters import list_names as _L
 
         names = _L()
         return [str(n) for n in names if str(n).strip()]
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # Adapter discovery fallback
         _log_note(BUG_NOTES, f"[local_adapter_names] error: {e!r}")
         # Last-ditch demo set
         return ["rbw5", "demo"]
@@ -283,10 +275,10 @@ def _fallback_banner(reason: str) -> None:
     )
 
 
-def _candidate_secret_dirs() -> List[Path]:
+def _candidate_secret_dirs() -> list[Path]:
     env = getenv("STATLINE_SECRETS")
     home = Path.home()
-    dirs: List[Path] = []
+    dirs: list[Path] = []
     if env:
         dirs.append(Path(env))
     dirs += [
@@ -319,10 +311,10 @@ DEVKEY_PATH: Path = SECRETS_DIR / "DEVKEY"
 KEYS_DIR: Path = SECRETS_DIR / "keys"
 
 
-def _read_text(p: Path) -> Optional[str]:
+def _read_text(p: Path) -> str | None:
     try:
         return p.read_text(encoding="utf-8")
-    except Exception:
+    except (OSError, UnicodeError, ValueError):
         return None
 
 
@@ -335,7 +327,7 @@ def _describe_device() -> str:
     try:
         did = (_read_text(DEVICEID_PATH) or "").strip()
         return f"{DEVICEID_PATH}: {'present' if did else 'empty'}"
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # Device status reporting
         return f"{DEVICEID_PATH}: error reading ({e!r})"
 
 
@@ -343,12 +335,12 @@ def _describe_apikey() -> str:
     try:
         k = (_read_text(APIKEY_PATH) or "").strip()
         return f"{APIKEY_PATH}: {'present' if k else 'empty'}"
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # Credential status reporting
         return f"{APIKEY_PATH}: error reading ({e!r})"
 
 
 def _describe_auth_state() -> str:
-    return "\n".join([_describe_device(), _describe_apikey()])
+    return f"{_describe_device()}\n{_describe_apikey()}"
 
 
 # ── base64url helpers ─────────────────────────────────────────────────────────
@@ -382,7 +374,7 @@ def _has_apikey() -> bool:
 def _has_device_id() -> bool:
     try:
         return bool((_read_text(DEVICEID_PATH) or "").strip())
-    except Exception:
+    except Exception:  # noqa: BLE001  # Preserve negative fallback
         return False
 
 
@@ -471,14 +463,14 @@ def _device_pub_b64_from_priv(priv: Any) -> str:
     return _b64url(raw)
 
 
-def _device_proof_headers(method: str, target: str, body: bytes) -> Dict[str, str]:
+def _device_proof_headers(method: str, target: str, body: bytes) -> dict[str, str]:
     """Build v3+ device proof headers (Ed25519 signature over canonical envelope)."""
     priv = _load_ed25519_private()
     device_id = _read_device_id()
     ts = str(int(time.time()))
     nonce = secrets.token_urlsafe(18)
     body_hash = _sha256_hex(body)
-    envelope = f"{method.upper()}\n{target}\n{ts}\n{nonce}\n{body_hash}".encode("utf-8")
+    envelope = f"{method.upper()}\n{target}\n{ts}\n{nonce}\n{body_hash}".encode()
     sig = priv.sign(envelope)
     return {
         HDR_DEVICE_ID: device_id,
@@ -499,17 +491,13 @@ def _auth_for_path(path: str) -> Literal["none", "device", "principal"]:
     """Select the SLAPI v3 auth mode for a request path."""
     if path.startswith("/v2/"):
         raise RuntimeError("SLAPI v2 endpoints are no longer supported; use /v3 endpoints.")
-    if path.startswith("/v3/admin") or path.startswith("/v3/mod"):
+    if path.startswith(("/v3/admin", "/v3/mod")):
         return "principal"
-    if path.startswith("/v3/auth/enroll") or path.startswith("/v3/health") or path == "/":
+    if path.startswith(("/v3/auth/enroll", "/v3/health")) or path == "/":
         return "none"
     if path.startswith("/v3/auth/whoami"):
         return "principal"
-    if (
-        path.startswith("/v3/auth/apikey-requests")
-        or path.startswith("/v3/auth/apikeys")
-        or path.startswith("/v3/auth/device")
-    ):
+    if path.startswith(("/v3/auth/apikey-requests", "/v3/auth/apikeys", "/v3/auth/device")):
         return "device"
     if path.startswith("/v3/"):
         return _best_auth_mode(guarded=True)
@@ -521,10 +509,10 @@ def _headers(
     target: str,
     body: bytes,
     *,
-    extra: Optional[Dict[str, str]] = None,
+    extra: dict[str, str] | None = None,
     auth: Literal["none", "device", "principal"] = "principal",
-) -> Dict[str, str]:
-    h: Dict[str, str] = {"Content-Type": "application/json"}
+) -> dict[str, str]:
+    h: dict[str, str] = {"Content-Type": "application/json"}
 
     if auth in {"device", "principal"}:
         h.update(_device_proof_headers(method, target, body))
@@ -570,7 +558,7 @@ def _pretty_detail(detail: Any) -> str:
 
         if isinstance(d, list):
             # Pydantic validation errors often arrive as list[dict]
-            parts: List[str] = []
+            parts: list[str] = []
             for it in d:  # pyright: ignore[reportUnknownVariableType]
                 if isinstance(it, dict):
                     loc = it.get("loc")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
@@ -597,10 +585,10 @@ def _pretty_detail(detail: Any) -> str:
             return json.dumps(d, ensure_ascii=False)
 
         return str(d)  # pyright: ignore[reportUnknownArgumentType]
-    except Exception:
+    except Exception:  # noqa: BLE001  # Error formatting fallback
         try:
             return str(detail)  # pyright: ignore[reportUnknownArgumentType]
-        except Exception:
+        except Exception:  # noqa: BLE001  # Last-resort error message
             return "unknown error"
 
 
@@ -615,7 +603,7 @@ def _local_tz() -> tzinfo:
     return datetime.now().astimezone().tzinfo or timezone.utc
 
 
-def _try_parse_iso(s: str) -> Optional[datetime]:
+def _try_parse_iso(s: str) -> datetime | None:
     s2 = s.strip()
     if not s2:
         return None
@@ -628,7 +616,7 @@ def _try_parse_iso(s: str) -> Optional[datetime]:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         return dt
-    except Exception:
+    except ValueError:
         return None
 
 
@@ -653,7 +641,7 @@ def _maybe_format_timestamp(key: str, value: Any) -> Any:
             try:
                 dt = datetime.fromtimestamp(v, tz=timezone.utc)
                 return _format_dt_local(dt)
-            except Exception:
+            except (ValueError, OverflowError, OSError):
                 return value
 
     # ISO-ish string
@@ -668,8 +656,8 @@ def _maybe_format_timestamp(key: str, value: Any) -> Any:
     return value
 
 
-def _group_audit(rows: List[Dict[str, Any]]) -> Dict[tuple, List[Dict[str, Any]]]:  # pyright: ignore[reportMissingTypeArgument, reportUnknownParameterType]
-    groups: DefaultDict[tuple, List[Dict[str, Any]]] = defaultdict(list)  # pyright: ignore[reportMissingTypeArgument, reportUnknownVariableType]
+def _group_audit(rows: list[dict[str, Any]]) -> dict[tuple, list[dict[str, Any]]]:  # pyright: ignore[reportMissingTypeArgument, reportUnknownParameterType]
+    groups: defaultdict[tuple, list[dict[str, Any]]] = defaultdict(list)  # pyright: ignore[reportMissingTypeArgument, reportUnknownVariableType]
     for r in rows:
         org = r.get("org") or "-"
         sub = r.get("subject") or "-"
@@ -680,7 +668,7 @@ def _group_audit(rows: List[Dict[str, Any]]) -> Dict[tuple, List[Dict[str, Any]]
 
 def _normalize_for_display(obj: Any) -> Any:
     if isinstance(obj, dict):
-        out: Dict[str, Any] = {}
+        out: dict[str, Any] = {}
         for k, v in obj.items():  # pyright: ignore[reportUnknownVariableType]
             kk = str(k)  # pyright: ignore[reportUnknownArgumentType]
             vv = _normalize_for_display(v)
@@ -727,7 +715,7 @@ def supports_internal_pager() -> bool:
     return not sys.platform.startswith("win")
 
 
-def render_apikeys_view(data: Dict[str, Any]) -> None:
+def render_apikeys_view(data: dict[str, Any]) -> None:
     keys = data.get("keys", [])
     if not keys:
         typer.secho("No API keys found.", fg=typer.colors.YELLOW)
@@ -765,7 +753,7 @@ def render_apikeys_view(data: Dict[str, Any]) -> None:
 def echo_clean_auto(obj: Any) -> None:
     norm = _normalize_for_display(obj)
     if isinstance(norm, dict) and isinstance(norm.get("audit"), list) and norm["audit"]:  # pyright: ignore[reportUnknownMemberType]
-        audit_rows = cast(List[Dict[str, Any]], norm["audit"])
+        audit_rows = cast(list[dict[str, Any]], norm["audit"])
         text = _render_audit_pages(audit_rows, per_page=50)
         click.echo_via_pager(text)
         return
@@ -778,7 +766,7 @@ def _raise_for_status(resp: Any) -> None:
         return
     try:
         detail = resp.json()
-    except Exception:
+    except Exception:  # noqa: BLE001  # Preserve HTTP error handling
         detail = getattr(resp, "text", "")
 
     # Make error messages actually useful.
@@ -805,9 +793,9 @@ def _is_http_404(err: BaseException) -> bool:  # pyright: ignore[reportUnusedFun
 
 def _http_get(
     path: str,
-    params: Optional[Dict[str, Any]] = None,
+    params: dict[str, Any] | None = None,
     *,
-    extra_headers: Optional[Dict[str, str]] = None,
+    extra_headers: dict[str, str] | None = None,
 ) -> Any:
     q = urlencode(params or {}, doseq=True) if params else ""
     target = f"{path}?{q}" if q else path
@@ -837,8 +825,8 @@ def _http_post(
     path: str,
     payload: Any,
     *,
-    extra_headers: Optional[Dict[str, str]] = None,
-    params: Optional[Dict[str, Any]] = None,
+    extra_headers: dict[str, str] | None = None,
+    params: dict[str, Any] | None = None,
 ) -> Any:
     q = urlencode(params or {}, doseq=True) if params else ""
     target = f"{path}?{q}" if q else path
@@ -871,9 +859,9 @@ def _http_post(
 
 def _http_delete(
     path: str,
-    params: Optional[Dict[str, Any]] = None,
+    params: dict[str, Any] | None = None,
     *,
-    extra_headers: Optional[Dict[str, str]] = None,
+    extra_headers: dict[str, str] | None = None,
 ) -> Any:
     q = urlencode(params or {}, doseq=True) if params else ""
     target = f"{path}?{q}" if q else path
@@ -893,7 +881,7 @@ def _http_delete(
             _raise_for_status(r)
             try:
                 return r.json()
-            except Exception:
+            except ValueError:
                 return {}
     except Exception as e:
         etxt = repr(e)
@@ -905,15 +893,15 @@ def _http_delete(
 # ── v3 request wrappers ───────────────────────────────────────────────────────
 
 
-def _get_v3(path_v3: str, *, params: Optional[Dict[str, Any]] = None) -> Any:
+def _get_v3(path_v3: str, *, params: dict[str, Any] | None = None) -> Any:
     return _http_get(path_v3, params=params)
 
 
-def _post_v3(path_v3: str, payload: Any, *, params: Optional[Dict[str, Any]] = None) -> Any:
+def _post_v3(path_v3: str, payload: Any, *, params: dict[str, Any] | None = None) -> Any:
     return _http_post(path_v3, payload, params=params)
 
 
-def _delete_v3(path_v3: str, *, params: Optional[Dict[str, Any]] = None) -> Any:
+def _delete_v3(path_v3: str, *, params: dict[str, Any] | None = None) -> Any:
     return _http_delete(path_v3, params=params)
 
 
@@ -932,7 +920,8 @@ def _tcp_probe(base_url: str, timeout: float = 1.5) -> bool:
 
         with socket.create_connection((host, port), timeout=timeout):
             return True
-    except Exception:
+    # Socket connection and invalid address/port failures.
+    except (OSError, ValueError, OverflowError):
         return False
 
 
@@ -985,12 +974,12 @@ def _print_mode_banner(*, reachable: bool, authed: bool, url: str, mode: Mode) -
 # ── dataset picker ────────────────────────────────────────────────────────────
 
 
-def api_list_datasets() -> List[Dict[str, str]]:
+def api_list_datasets() -> list[dict[str, str]]:
     """GET /v3/datasets -> {"datasets": ["file.csv", ...]}."""
     try:
         data = _get_v3("/v3/datasets")
         ds = data.get("datasets", [])
-        out: List[Dict[str, str]] = []
+        out: list[dict[str, str]] = []
 
         if isinstance(ds, list):
             for name in ds:  # pyright: ignore[reportUnknownVariableType]
@@ -998,29 +987,31 @@ def api_list_datasets() -> List[Dict[str, str]]:
                 if s:
                     out.append({"name": s, "path": s})
         return out
-    except Exception:
+    # Preserve optional dataset discovery fallback for backend failures.
+    except Exception:  # noqa: BLE001
         return []
 
 
-def local_list_datasets() -> List[Dict[str, str]]:
+def local_list_datasets() -> list[dict[str, str]]:
     """
     Fallback if server-side datasets can't be listed or we want local view.
     CLI lives at statline/cli.py => datasets are at statline/data/stats/*.csv
     """
-    out: List[Dict[str, str]] = []
+    out: list[dict[str, str]] = []
     try:
         base = Path(__file__).resolve().parent  # statline/
         d = base / "data" / "stats"
         if d.exists():
             for p in sorted(d.rglob("*.csv")):
                 out.append({"name": str(p.relative_to(d)), "path": str(p)})
-    except Exception:
+    # Best-effort filesystem discovery; keep already discovered entries.
+    except (OSError, ValueError):
         pass
     return out
 
 
-def _pick_dataset_via_menu(title: str) -> Optional[str]:
-    candidates: List[Dict[str, str]] = []
+def _pick_dataset_via_menu(title: str) -> str | None:
+    candidates: list[dict[str, str]] = []
     if _mode != "local" and _online:
         candidates = api_list_datasets()
     if not candidates:
@@ -1050,16 +1041,8 @@ def _pick_dataset_via_menu(title: str) -> Optional[str]:
 
 # ── typing helpers ────────────────────────────────────────────────────────────
 
-Row = Dict[str, Any]
-Rows = List[Row]
-
-
-class _ViewRow(TypedDict):  # pyright: ignore[reportUnusedClass]
-    Rank: int
-    Name: str
-    PRI: int
-    Raw: str
-    Context: str
+Row = dict[str, Any]
+Rows = list[Row]
 
 
 # ── YAML support (optional) ───────────────────────────────────────────────────
@@ -1073,14 +1056,15 @@ class _YamlLikeProtocol:
     def safe_load(self, stream: str) -> Any: ...
 
 
-yaml_mod: Optional[_YamlLikeProtocol]
-_yaml_loader: Optional[Any]
+yaml_mod: _YamlLikeProtocol | None
+_yaml_loader: Any | None
 try:
     import yaml as _yaml_import
 
     yaml_mod = cast(_YamlLikeProtocol, _yaml_import)
     _yaml_loader = getattr(_yaml_import, "CSafeLoader", getattr(_yaml_import, "SafeLoader", None))
-except Exception:
+# Optional YAML backend may fail during import or initialization.
+except Exception:  # noqa: BLE001
     yaml_mod = None
     _yaml_loader = None
 
@@ -1110,7 +1094,7 @@ def _read_rows(input_path: Path) -> Iterable[Row]:
     if suffix in {".yaml", ".yml"}:
         data_text = input_path.read_text(encoding="utf-8")
         data: Any = _yaml_load_text(data_text)
-        src: List[Mapping[str, Any]] = []
+        src: list[Mapping[str, Any]] = []
         from collections.abc import Mapping as AbcMapping
 
         if isinstance(data, AbcMapping):
@@ -1118,12 +1102,12 @@ def _read_rows(input_path: Path) -> Iterable[Row]:
             rows_val_obj: Any = data_map.get("rows")
             if not isinstance(rows_val_obj, list):
                 raise typer.BadParameter("YAML must be a list[dict] or {rows: list[dict]}.")
-            rows_val: List[object] = cast(List[object], rows_val_obj)
+            rows_val: list[object] = cast(list[object], rows_val_obj)
             for r_any in rows_val:
                 if isinstance(r_any, AbcMapping):
                     src.append(cast(Mapping[str, Any], r_any))
         elif isinstance(data, list):
-            data_list: List[object] = cast(List[object], data)
+            data_list: list[object] = cast(list[object], data)
             for r_any in data_list:
                 if isinstance(r_any, AbcMapping):
                     src.append(cast(Mapping[str, Any], r_any))
@@ -1141,7 +1125,7 @@ def _read_rows(input_path: Path) -> Iterable[Row]:
     raise typer.BadParameter("Input must be .yaml/.yml or .csv (JSON not supported).")
 
 
-def _name_for_row(raw: Mapping[str, Any], preferred: Optional[List[str]] = None) -> str:
+def _name_for_row(raw: Mapping[str, Any], preferred: list[str] | None = None) -> str:
     if preferred:
         for key in preferred:
             for variant in (key, key.lower(), key.upper(), key.title()):
@@ -1211,7 +1195,7 @@ def _profile_header(name: str) -> str:
     return str(name).strip()
 
 
-def _extract_profile_score(res: Mapping[str, Any], profile: str) -> Optional[int]:
+def _extract_profile_score(res: Mapping[str, Any], profile: str) -> int | None:
     p = str(profile).strip()
     if not p:
         return None
@@ -1219,7 +1203,8 @@ def _extract_profile_score(res: Mapping[str, Any], profile: str) -> Optional[int
     if p.upper() == "PRI":
         try:
             return int(res.get("pri", 0))
-        except Exception:
+        # Preserve score conversion fallback for adapter-provided values.
+        except Exception:  # noqa: BLE001
             return 0
 
     def _as_int(x: object, default: int = 0) -> int:
@@ -1238,26 +1223,28 @@ def _extract_profile_score(res: Mapping[str, Any], profile: str) -> Optional[int
     if slug in res:
         try:
             return _as_int(res.get(slug))
-        except Exception:
+        # Preserve score conversion fallback for adapter-provided values.
+        except Exception:  # noqa: BLE001
             return None
 
     scores = res.get("scores")
     if isinstance(scores, Mapping) and p in scores:
         try:
             return _as_int(scores.get(p))  # pyright: ignore[reportUnknownArgumentType, reportUnknownMemberType]
-        except Exception:
+        # Preserve score conversion fallback for adapter-provided values.
+        except Exception:  # noqa: BLE001
             return None
 
     return None
 
 
-def _detect_profiles_from_results(results: List[Mapping[str, Any]]) -> List[str]:
-    found: List[str] = ["PRI"]
+def _detect_profiles_from_results(results: list[Mapping[str, Any]]) -> list[str]:
+    found: list[str] = ["PRI"]
 
     for r in results:
         scores = r.get("scores")
         if isinstance(scores, Mapping):
-            keys = [str(k).strip() for k in scores.keys() if str(k).strip()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            keys = [str(k).strip() for k in scores if str(k).strip()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
             for k in keys:
                 if k.upper() == "PRI":
                     continue
@@ -1267,14 +1254,13 @@ def _detect_profiles_from_results(results: List[Mapping[str, Any]]) -> List[str]
 
     for p in ("PRI-AF", "PRI-AR", "PRI-AP"):
         slug = _slug_profile_key(p)
-        if any(slug in r for r in results):
-            if p not in found:
-                found.append(p)
+        if any(slug in r for r in results) and p not in found:
+            found.append(p)
 
     return found
 
 
-def _midrank_percentiles(values: List[float]) -> List[float]:
+def _midrank_percentiles(values: list[float]) -> list[float]:
     n = len(values)
     if n == 0:
         return []
@@ -1300,8 +1286,8 @@ def _midrank_percentiles(values: List[float]) -> List[float]:
     return out
 
 
-def _split_csvish(items: List[str]) -> List[str]:
-    out: List[str] = []
+def _split_csvish(items: list[str]) -> list[str]:
+    out: list[str] = []
     for it in items:
         s = str(it).strip()
         if not s:
@@ -1324,12 +1310,14 @@ def _format_cell(key: str, v: Any) -> str:
     if key == "pri_raw":
         try:
             return f"{float(v):.4f}"
-        except Exception:
+        # Formatting adapter-provided values must retain the text fallback.
+        except Exception:  # noqa: BLE001
             return str(v)
     if key == "percentile":
         try:
             return f"{float(v):.1f}"
-        except Exception:
+        # Formatting adapter-provided values must retain the text fallback.
+        except Exception:  # noqa: BLE001
             return str(v)
     return str(v)
 
@@ -1353,7 +1341,7 @@ def render_table(rows: list[dict], cols: list[str]) -> str:  # pyright: ignore[r
     return "\n".join(out)  # pyright: ignore[reportUnknownArgumentType]
 
 
-def _render_audit_pages(rows: List[Dict[str, Any]], *, per_page: int = 50) -> str:
+def _render_audit_pages(rows: list[dict[str, Any]], *, per_page: int = 50) -> str:
     # Normalize & collapse
     rows = _collapse_audit_rows(rows)
 
@@ -1363,7 +1351,7 @@ def _render_audit_pages(rows: List[Dict[str, Any]], *, per_page: int = 50) -> st
     # Stable ordering: org, subject, device, newest first in each group
     ordered_keys = sorted(groups.keys(), key=lambda k: (str(k[0]), str(k[1]), str(k[2])))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType, reportUnknownVariableType]
 
-    parts: List[str] = []
+    parts: list[str] = []
     cols = [
         "ts",
         "event",
@@ -1396,12 +1384,12 @@ def _render_audit_pages(rows: List[Dict[str, Any]], *, per_page: int = 50) -> st
     return "\n".join(parts).rstrip() + "\n"
 
 
-def _render_table(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> str:
+def _render_table(rows: Rows, cols: list[tuple[str, str]], limit: int = 0) -> str:
     view = rows[: (limit or len(rows))]
 
-    matrix: List[Dict[str, str]] = []
+    matrix: list[dict[str, str]] = []
     for i, r in enumerate(view, 1):
-        out: Dict[str, str] = {}
+        out: dict[str, str] = {}
         for hdr, key in cols:
             if key == "__rank__":
                 out[hdr] = str(i)
@@ -1410,20 +1398,19 @@ def _render_table(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> st
                 out[hdr] = _format_cell(key, v)
         matrix.append(out)
 
-    widths: Dict[str, int] = {hdr: len(hdr) for hdr, _ in cols}
+    widths: dict[str, int] = {hdr: len(hdr) for hdr, _ in cols}
     for row in matrix:
         for hdr, _ in cols:
             w = len(row.get(hdr, ""))
-            if w > widths[hdr]:
-                widths[hdr] = w
+            widths[hdr] = max(widths[hdr], w)
 
     def line(ch: str) -> str:
-        parts: List[str] = []
+        parts: list[str] = []
         for hdr, _ in cols:
             parts.append(ch * (widths[hdr] + 2))
         return "+" + "+".join(parts) + "+"
 
-    out_lines: List[str] = []
+    out_lines: list[str] = []
     out_lines.append(line("-"))
     out_lines.append("| " + " | ".join(hdr.ljust(widths[hdr]) for hdr, _ in cols) + " |")
     out_lines.append(line("="))
@@ -1435,7 +1422,7 @@ def _render_table(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> st
     return "\n".join(out_lines)
 
 
-def _render_md(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> str:
+def _render_md(rows: Rows, cols: list[tuple[str, str]], limit: int = 0) -> str:
     view = rows[: (limit or len(rows))]
     headers = [hdr for hdr, _ in cols]
     lines = [
@@ -1456,7 +1443,7 @@ def _render_md(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> str:
         + "|",
     ]
     for i, r in enumerate(view, 1):
-        parts: List[str] = []
+        parts: list[str] = []
         for hdr, key in cols:  # pyright: ignore[reportUnusedVariable]
             if key == "__rank__":
                 parts.append(str(i))
@@ -1470,7 +1457,7 @@ def _render_md(rows: Rows, cols: List[Tuple[str, str]], limit: int = 0) -> str:
 # ── Filters/dimensions (adapter-defined; best-effort introspection) ───────────
 
 
-def _as_str_list(x: Any) -> List[str]:
+def _as_str_list(x: Any) -> list[str]:
     if x is None:
         return []
     if isinstance(x, list):
@@ -1480,7 +1467,7 @@ def _as_str_list(x: Any) -> List[str]:
     return []
 
 
-def api_adapter_traits(adapter: str) -> Dict[str, Any]:
+def api_adapter_traits(adapter: str) -> dict[str, Any]:
     """
     Best-effort adapter-defined knobs.
     The server may or may not expose these; we probe multiple shapes.
@@ -1494,21 +1481,23 @@ def api_adapter_traits(adapter: str) -> Dict[str, Any]:
     if not _online or _mode == "local":
         try:
             adp = load_adapter(adapter)
-            out: Dict[str, Any] = {}
+            out: dict[str, Any] = {}
             for k in ("filters", "dimensions", "dims", "traits"):
                 v = getattr(adp, k, None)
                 if v:
                     out[k] = v
             return out
-        except Exception:
+        # Preserve existing optional input parsing fallback.
+        except Exception:  # noqa: BLE001
             return {}
 
-    def _try_get(path: str) -> Optional[Dict[str, Any]]:
+    def _try_get(path: str) -> dict[str, Any] | None:
         try:
             d = _get_v3(path)
             if isinstance(d, dict):
-                return cast(Dict[str, Any], d)
-        except Exception:
+                return cast(dict[str, Any], d)
+        # Preserve existing optional input parsing fallback.
+        except Exception:  # noqa: BLE001
             return None
         return None
 
@@ -1525,25 +1514,25 @@ def api_adapter_traits(adapter: str) -> Dict[str, Any]:
     return {}
 
 
-def _coerce_filter_keys(traits: Dict[str, Any]) -> List[str]:
+def _coerce_filter_keys(traits: dict[str, Any]) -> list[str]:
     # Accept several shapes
     for k in ("filter_keys", "filters", "keys"):
         v = traits.get(k)
         if isinstance(v, dict):
-            return [str(x).strip() for x in v.keys() if str(x).strip()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            return [str(x).strip() for x in v if str(x).strip()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
         if isinstance(v, list):
             return [str(x).strip() for x in v if str(x).strip()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     return []
 
 
-def _parse_kv_items(items: List[str]) -> Dict[str, Any]:
+def _parse_kv_items(items: list[str]) -> dict[str, Any]:
     """
     Parse:
       --filter key=value
       --filter key=a,b,c
     into dict.
     """
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for raw in items:
         s = str(raw).strip()
         if not s:
@@ -1566,10 +1555,12 @@ def _parse_kv_items(items: List[str]) -> Dict[str, Any]:
             else:
                 try:
                     out[k] = int(v)
-                except Exception:
+                # Expected integer/float conversion failures.
+                except (TypeError, ValueError, OverflowError):
                     try:
                         out[k] = float(v)
-                    except Exception:
+                    # Expected integer/float conversion failures.
+                    except (TypeError, ValueError, OverflowError):
                         out[k] = v
     return out
 
@@ -1577,14 +1568,14 @@ def _parse_kv_items(items: List[str]) -> Dict[str, Any]:
 # ── API facades (v3-only remote, local fallback) ─────────────────────────────────
 
 
-def api_adapter_metric_keys(adapter: str) -> List[str]:
+def api_adapter_metric_keys(adapter: str) -> list[str]:
     if not _online or _mode == "local":
         try:
             adp = load_adapter(adapter)
             metrics = getattr(adp, "metrics", None)
 
             seen: set[str] = set()
-            out: List[str] = []
+            out: list[str] = []
 
             if isinstance(metrics, (list, tuple)):
                 for m in metrics:  # pyright: ignore[reportUnknownVariableType]
@@ -1599,7 +1590,8 @@ def api_adapter_metric_keys(adapter: str) -> List[str]:
                         out.append(ks)
 
             return out
-        except Exception as e:
+        # Preserve adapter metadata discovery fallback across supported backends.
+        except Exception as e:  # noqa: BLE001
             _log_note(BUG_NOTES, f"[api_adapter_metric_keys local] {adapter}: {e!r}")
             return []
 
@@ -1609,18 +1601,20 @@ def api_adapter_metric_keys(adapter: str) -> List[str]:
         return [
             str(x).strip() for x in items if isinstance(x, (str, int, float)) and str(x).strip()
         ]
-    except Exception:
+    # Preserve adapter metadata discovery fallback across supported backends.
+    except Exception:  # noqa: BLE001
         return []
 
 
-def api_adapter_weight_presets(adapter: str) -> List[str]:
+def api_adapter_weight_presets(adapter: str) -> list[str]:
     if not _online or _mode == "local":
         try:
             adp = load_adapter(adapter)
             w = getattr(adp, "weights", None)
             if isinstance(w, dict):
-                return sorted(str(k) for k in w.keys())  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-        except Exception as e:
+                return sorted(str(k) for k in w)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+        # Preserve adapter metadata discovery fallback across supported backends.
+        except Exception as e:  # noqa: BLE001
             _log_note(BUG_NOTES, f"[api_adapter_weight_presets local] {adapter}: {e!r}")
             return []
 
@@ -1628,15 +1622,14 @@ def api_adapter_weight_presets(adapter: str) -> List[str]:
         data = _get_v3(f"/v3/adapter/{adapter}/weights")
         w = data.get("weights") or {}  # pyright: ignore[reportUnknownVariableType]
         if isinstance(w, dict):
-            return sorted([str(k) for k in w.keys()])  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    except Exception:
+            return sorted([str(k) for k in w])  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    # Preserve adapter metadata discovery fallback across supported backends.
+    except Exception:  # noqa: BLE001, S110
         pass
     return []
 
 
-def _resolve_local_weights(
-    adp: Any, w: Optional[Union[Dict[str, Any], str]]
-) -> Optional[Dict[str, float]]:
+def _resolve_local_weights(adp: Any, w: dict[str, Any] | str | None) -> dict[str, float] | None:
     if w is None:
         return None
     if isinstance(w, str):
@@ -1653,10 +1646,10 @@ def _resolve_local_weights(
 def _local_fallback_score_batch(
     adapter: str,
     rows: Rows,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    context: Optional[Dict[str, Dict[str, float]]],
-    caps_override: Optional[Dict[str, float]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    context: dict[str, dict[str, float]] | None,
+    caps_override: dict[str, float] | None,
+    filters: dict[str, Any] | None,
 ) -> Rows:
     # Local core scoring currently doesn't take "filters" at the CLI layer;
     # we pass through if calculator supports it via kwargs (best-effort).
@@ -1690,10 +1683,10 @@ def _local_fallback_score_batch(
 def _local_fallback_score_row(
     adapter: str,
     row: Row,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    context: Optional[Dict[str, Dict[str, float]]],
-    caps_override: Optional[Dict[str, float]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    context: dict[str, dict[str, float]] | None,
+    caps_override: dict[str, float] | None,
+    filters: dict[str, Any] | None,
 ) -> Row:
     res = _local_fallback_score_batch(
         adapter, [row], weights_override, context, caps_override, filters
@@ -1701,7 +1694,7 @@ def _local_fallback_score_row(
     return res[0] if res else {"pri": 99, "pri_raw": 1.0, "context_used": "local-fallback"}
 
 
-def api_list_adapters() -> List[str]:
+def api_list_adapters() -> list[str]:
     if not _online or _mode == "local":
         return _local_adapter_names()
 
@@ -1726,7 +1719,8 @@ def api_list_adapters() -> List[str]:
         _log_note(BUG_NOTES, f"[connect-fail] {_slapi_url} :: {e}")
         _fallback_banner("Connection to SLAPI failed")
         return _local_adapter_names()
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[api_list_adapters] unexpected: {e!r}")
         _fallback_banner("Unexpected API error")
         return _local_adapter_names()
@@ -1735,10 +1729,10 @@ def api_list_adapters() -> List[str]:
 def api_score_batch(
     adapter: str,
     rows: Rows,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    context: Optional[Dict[str, Dict[str, float]]],
-    caps_override: Optional[Dict[str, float]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    context: dict[str, dict[str, float]] | None,
+    caps_override: dict[str, float] | None,
+    filters: dict[str, Any] | None,
 ) -> Rows:
     if not _online or _mode == "local":
         return _local_fallback_score_batch(
@@ -1770,7 +1764,8 @@ def api_score_batch(
         return _local_fallback_score_batch(
             adapter, rows, weights_override, context, caps_override, filters
         )
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[score-batch unexpected] {e!r}")
         _fallback_banner("Unexpected API error")
         return _local_fallback_score_batch(
@@ -1781,10 +1776,10 @@ def api_score_batch(
 def api_score_row(
     adapter: str,
     row: Row,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    context: Optional[Dict[str, Dict[str, float]]],
-    caps_override: Optional[Dict[str, float]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    context: dict[str, dict[str, float]] | None,
+    caps_override: dict[str, float] | None,
+    filters: dict[str, Any] | None,
 ) -> Row:
     if not _online or _mode == "local":
         return _local_fallback_score_row(
@@ -1814,7 +1809,8 @@ def api_score_row(
         return _local_fallback_score_row(
             adapter, row, weights_override, context, caps_override, filters
         )
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[score-row unexpected] {e!r}")
         _fallback_banner("Unexpected API error")
         return _local_fallback_score_row(
@@ -1825,8 +1821,8 @@ def api_score_row(
 def api_calc_pri_single(
     adapter: str,
     row: Row,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    filters: dict[str, Any] | None,
 ) -> Row:
     if not _online or _mode == "local":
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
@@ -1857,7 +1853,8 @@ def api_calc_pri_single(
         _log_note(BUG_NOTES, f"[calc-pri connect] {_slapi_url} :: {e}")
         _fallback_banner("Connection failed; treating as offline")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[calc-pri unexpected] {e!r}")
         _fallback_banner("Unexpected API error")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
@@ -1866,8 +1863,8 @@ def api_calc_pri_single(
 def api_pri_row(
     adapter: str,
     row: Row,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    filters: dict[str, Any] | None,
 ) -> Row:
     """
     Correct RAW -> MAPPED -> PRI path (server-side).
@@ -1893,7 +1890,8 @@ def api_pri_row(
         _log_note(BUG_NOTES, f"[pri-row connect] {_slapi_url} :: {e}")
         _fallback_banner("Connection failed; treating as offline")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[pri-row unexpected] {e!r}")
         _fallback_banner("Unexpected API error")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
@@ -1902,8 +1900,8 @@ def api_pri_row(
 def api_pri_batch(
     adapter: str,
     rows: Rows,
-    weights_override: Optional[Union[Dict[str, Any], str]],
-    filters: Optional[Dict[str, Any]],
+    weights_override: dict[str, Any] | str | None,
+    filters: dict[str, Any] | None,
     *,
     caps_mode: str = "batch",
 ) -> Rows:
@@ -1951,7 +1949,8 @@ def api_pri_batch(
                 for r in rows
             ]
         return _local_fallback_score_batch(adapter, rows, weights_override, None, None, filters)
-    except Exception as e:
+    # Preserve existing remote-to-local recovery policy; authorization behavior unchanged.
+    except Exception as e:  # noqa: BLE001
         _log_note(BUG_NOTES, f"[pri-batch unexpected] {e!r}")
         _fallback_banner("Unexpected API error")
         if caps == "clamps":
@@ -1965,14 +1964,15 @@ def api_pri_batch(
 # ── root options & helpers ────────────────────────────────────────────────────
 
 
-def _resolve_timing(ctx: typer.Context, local: Optional[bool]) -> bool:
+def _resolve_timing(ctx: typer.Context, local: bool | None) -> bool:
     if local is not None:
         return local
     try:
         root = ctx.find_root()
         if root.obj and "timing" in root.obj:
             return bool(root.obj["timing"])
-    except Exception:
+    # Timing display is optional; retain the default if context inspection fails.
+    except Exception:  # noqa: BLE001, S110
         pass
     return STATLINE_DEBUG_TIMING
 
@@ -2044,7 +2044,8 @@ def _root(
         # prove server is alive (public endpoint)
         try:
             _http_get("/v3/health")
-        except Exception as e:
+        # Preserve startup health-probe recovery.
+        except Exception as e:  # noqa: BLE001
             _log_note(BUG_NOTES, f"[startup-health] {e!r}")
 
         # authenticated? (requires principal)
@@ -2052,7 +2053,8 @@ def _root(
             try:
                 _http_get("/v3/auth/whoami")
                 authed = True
-            except Exception as e:
+            # Retain negative authentication result when the identity probe fails.
+            except Exception as e:  # noqa: BLE001
                 _log_note(BUG_NOTES, f"[startup-whoami] {e!r}")
                 authed = False
         else:
@@ -2132,7 +2134,8 @@ def auth_status() -> None:
             me = _get_v3("/v3/auth/whoami")
             typer.secho("\nPrincipal", bold=True)
             echo_clean_auto(me)
-        except Exception as e:
+        # Preserve status-command error reporting.
+        except Exception as e:  # noqa: BLE001
             typer.secho(f"\nwhoami failed: {e}", fg=typer.colors.YELLOW)
 
 
@@ -2151,10 +2154,10 @@ def auth_device_init(
 
 @auth_app.command("enroll")
 def auth_enroll(
-    reg_token: Optional[str] = typer.Option(None, "--token", help="Registration token (reg_...)."),
-    token_file: Optional[Path] = typer.Option(None, "--file", help="File containing a reg_ token."),
+    reg_token: str | None = typer.Option(None, "--token", help="Registration token (reg_...)."),
+    token_file: Path | None = typer.Option(None, "--file", help="File containing a reg_ token."),
     user: str = typer.Option(..., "--user", help="User handle for this principal (e.g., conner)."),
-    email: Optional[str] = typer.Option(None, "--email", help="Email for the principal."),
+    email: str | None = typer.Option(None, "--email", help="Email for the principal."),
 ) -> None:
     """Enroll this device using a server-minted reg token (creates PENDING enrollment request)."""
     ensure_banner()
@@ -2179,7 +2182,7 @@ def auth_enroll(
         "cli_version": f"{CLI_NAME}/{CLI_VERSION}",
     }
 
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "reg_token": reg_token,
         "user": user,
         "device_pub_b64": device_pub_b64,
@@ -2214,11 +2217,11 @@ def auth_device_info() -> None:
 
 @auth_app.command("apikey-request")
 def auth_apikey_request(
-    owner: Optional[str] = typer.Option(
+    owner: str | None = typer.Option(
         None, "--owner", help="Optional owner label (defaults to host)."
     ),
-    scopes: List[str] = typer.Option([], "--scope", help="Scope (repeatable)."),
-    ttl_days: Optional[int] = typer.Option(None, "--ttl-days", help="Requested TTL in days."),
+    scopes: list[str] = typer.Option([], "--scope", help="Scope (repeatable)."),
+    ttl_days: int | None = typer.Option(None, "--ttl-days", help="Requested TTL in days."),
 ) -> None:
     """Create an API key request (requires enrolled ACTIVE device; device-proof only)."""
     ensure_banner()
@@ -2231,7 +2234,7 @@ def auth_apikey_request(
             "Device not enrolled. Run: statline auth device-init  (then)  statline auth enroll ..."
         )
 
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "owner": owner or platform.node(),
         "scopes": scopes or None,
         "ttl_days": ttl_days,
@@ -2303,13 +2306,13 @@ def auth_apikeys() -> None:
 @mod_app.command("audit")
 def mod_audit(
     limit: int = typer.Option(200, "--limit"),
-    event: Optional[str] = typer.Option(None, "--event"),
-    org: Optional[str] = typer.Option(None, "--org"),
+    event: str | None = typer.Option(None, "--event"),
+    org: str | None = typer.Option(None, "--org"),
 ) -> None:
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Moderation requires SLAPI. Re-run with --mode remote.")
-    params: Dict[str, Any] = {"limit": limit}
+    params: dict[str, Any] = {"limit": limit}
     if event:
         params["event"] = event
     if org:
@@ -2319,7 +2322,7 @@ def mod_audit(
 
 
 @mod_app.command("apikeys")
-def mod_apikeys(org: Optional[str] = typer.Option(None, "--org")) -> None:
+def mod_apikeys(org: str | None = typer.Option(None, "--org")) -> None:
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Moderation requires SLAPI. Re-run with --mode remote.")
@@ -2374,15 +2377,15 @@ def mod_revoke_device(
 @admin_app.command("mint-regtoken")
 def admin_mint_regtoken(
     org: str = typer.Option("statline", "--org"),
-    scopes: List[str] = typer.Option([], "--scope", help="Scope (repeatable)."),
-    ttl_days: Optional[int] = typer.Option(14, "--ttl-days"),
+    scopes: list[str] = typer.Option([], "--scope", help="Scope (repeatable)."),
+    ttl_days: int | None = typer.Option(14, "--ttl-days"),
     save: bool = typer.Option(True, "--save/--no-save", help="Write token file into secrets/keys."),
 ) -> None:
     """Mint a registration token used for device enrollment."""
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Admin requires SLAPI. Re-run with --mode remote.")
-    params: Dict[str, Any] = {"org": org, "ttl_days": ttl_days, "scopes": scopes or None}
+    params: dict[str, Any] = {"org": org, "ttl_days": ttl_days, "scopes": scopes or None}
     data = _post_v3("/v3/admin/mint-regtoken", None, params=params)
     tok = str(data.get("token") or data.get("reg_token") or "").strip()
     if not tok.startswith("reg_"):
@@ -2450,12 +2453,12 @@ def admin_deny_enrollment_cmd(
 @admin_app.command("apikey-requests")
 def admin_apikey_requests_cmd(
     status: str = typer.Option("PENDING", "--status"),
-    org: Optional[str] = typer.Option(None, "--org"),
+    org: str | None = typer.Option(None, "--org"),
 ) -> None:
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Admin requires SLAPI. Re-run with --mode remote.")
-    params: Dict[str, Any] = {"status": status}
+    params: dict[str, Any] = {"status": status}
     if org:
         params["org"] = org
     data = _get_v3("/v3/admin/apikey-requests", params=params)
@@ -2467,14 +2470,14 @@ def admin_approve_apikey_request_cmd(
     request_id: str = typer.Argument(...),
     decided_by: str = typer.Option("admin", "--by"),
     note: str = typer.Option("", "--note"),
-    scopes: List[str] = typer.Option(
+    scopes: list[str] = typer.Option(
         [], "--scope", help="Optional scope narrowing at approval (repeatable)."
     ),
 ) -> None:
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Admin requires SLAPI. Re-run with --mode remote.")
-    payload: Dict[str, Any] = {"decided_by": decided_by, "note": note}
+    payload: dict[str, Any] = {"decided_by": decided_by, "note": note}
     if scopes:
         payload["scopes"] = scopes
     data = _post_v3(f"/v3/admin/apikey-requests/{request_id}/approve", payload)
@@ -2499,7 +2502,7 @@ def admin_interactive() -> None:
     if not _reachable:
         raise typer.BadParameter(f"SLAPI not reachable at {_slapi_url}.")
 
-    def menu(title: str, options: List[str], default_idx: int = 0) -> str:
+    def menu(title: str, options: list[str], default_idx: int = 0) -> str:
         typer.secho("\n" + title, fg=typer.colors.MAGENTA, bold=True)
         for i, opt in enumerate(options, 1):
             typer.echo(f"  {i}. {opt}")
@@ -2525,7 +2528,8 @@ def admin_interactive() -> None:
             typer.secho(f"Connection error: {e}", fg=typer.colors.RED, bold=True)
         except typer.BadParameter as e:
             typer.secho(f"Bad request: {e}", fg=typer.colors.RED, bold=True)
-        except Exception as e:
+        # CLI command boundary converts unexpected failures to existing user-facing errors.
+        except Exception as e:  # noqa: BLE001
             typer.secho(f"Unexpected error: {e!r}", fg=typer.colors.RED, bold=True)
         return None
 
@@ -2568,7 +2572,7 @@ def admin_interactive() -> None:
                 typer.prompt("scopes (comma sep) [blank=userbase]", default="")
             ).strip()
             scopes2 = [s.strip() for s in scopes_raw.split(",") if s.strip()] if scopes_raw else []
-            params: Dict[str, Any] = {"org": org, "ttl_days": ttl, "scopes": scopes2 or None}
+            params: dict[str, Any] = {"org": org, "ttl_days": ttl, "scopes": scopes2 or None}
             data = try_call(_post_v3, "/v3/admin/mint-regtoken", None, params=params)
             if data is not None:
                 typer.secho("Minted:", fg=typer.colors.GREEN, bold=True)
@@ -2617,8 +2621,8 @@ def admin_interactive() -> None:
         if top == "API key requests: list + approve/deny":
             status = str(typer.prompt("status", default="PENDING")).strip() or "PENDING"
             requests_org_raw = str(typer.prompt("org (blank=all)", default="")).strip()
-            requests_org_filter: Optional[str] = requests_org_raw or None
-            params3: Dict[str, Any] = {"status": status}
+            requests_org_filter: str | None = requests_org_raw or None
+            params3: dict[str, Any] = {"status": status}
             if requests_org_filter:
                 params3["org"] = requests_org_filter
             data = try_call(_get_v3, "/v3/admin/apikey-requests", params=params3)
@@ -2643,12 +2647,12 @@ def admin_interactive() -> None:
                 scopes4 = (
                     [s.strip() for s in scopes_raw.split(",") if s.strip()] if scopes_raw else None
                 )
-                payload: Dict[str, Any] = {"decided_by": decided_by, "note": note}
+                payload: dict[str, Any] = {"decided_by": decided_by, "note": note}
                 if scopes4 is not None:
                     payload["scopes"] = scopes4
                 res = try_call(_post_v3, f"/v3/admin/apikey-requests/{rid}/approve", payload)
             else:
-                payload2: Dict[str, Any] = {"decided_by": decided_by, "note": note}
+                payload2: dict[str, Any] = {"decided_by": decided_by, "note": note}
                 res = try_call(_post_v3, f"/v3/admin/apikey-requests/{rid}/deny", payload2)
             if res is not None:
                 show(res)
@@ -2656,7 +2660,7 @@ def admin_interactive() -> None:
 
         if top == "Moderation (best-effort): list apikeys":
             apikeys_org_raw = str(typer.prompt("org (blank=all)", default="")).strip()
-            apikeys_org_filter: Optional[str] = apikeys_org_raw or None
+            apikeys_org_filter: str | None = apikeys_org_raw or None
 
             data = try_call(
                 _get_v3,
@@ -2671,9 +2675,9 @@ def admin_interactive() -> None:
             limit = int(str(typer.prompt("limit", default="200")).strip() or "200")
             event = str(typer.prompt("event (blank=all)", default="")).strip() or None
             audit_org_raw = str(typer.prompt("org (blank=all)", default="")).strip()
-            audit_org_filter: Optional[str] = audit_org_raw or None
+            audit_org_filter: str | None = audit_org_raw or None
 
-            params2: Dict[str, Any] = {"limit": limit}
+            params2: dict[str, Any] = {"limit": limit}
             if event:
                 params2["event"] = event
             if audit_org_filter:
@@ -2701,7 +2705,7 @@ def admin_deny_apikey_request_cmd(
 
 
 @admin_app.command("apikeys")
-def admin_apikeys_cmd(org: Optional[str] = typer.Option(None, "--org")) -> None:
+def admin_apikeys_cmd(org: str | None = typer.Option(None, "--org")) -> None:
     ensure_banner()
     if _mode == "local":
         raise typer.BadParameter("Admin requires SLAPI. Re-run with --mode remote.")
@@ -2721,14 +2725,15 @@ def adapters_list() -> None:
     try:
         for name in sorted(api_list_adapters()):
             typer.echo(name)
-    except Exception as e:
+    # CLI command boundary converts unexpected failures to existing user-facing errors.
+    except Exception as e:  # noqa: BLE001
         raise typer.BadParameter(f"Failed to list adapters ({_slapi_url}): {e}")
 
 
 @app.command("interactive")
 def interactive(
     ctx: typer.Context,
-    timing: Optional[bool] = typer.Option(
+    timing: bool | None = typer.Option(
         None,
         "--timing/--no-timing",
         help="Show per-row timing inside interactive mode (inherits root default).",
@@ -2739,7 +2744,7 @@ def interactive(
     _ = _resolve_timing(ctx, timing) or STATLINE_DEBUG_TIMING
 
     # ── “OS-like” shell ───────────────────────────────────────────────────────
-    def menu_select(title: str, options: List[str], default_index: int = 0) -> str:
+    def menu_select(title: str, options: list[str], default_index: int = 0) -> str:
         if not options:
             raise typer.BadParameter(f"No options for {title}")
         typer.secho(title, fg=typer.colors.MAGENTA, bold=True)
@@ -2756,7 +2761,7 @@ def interactive(
                 return raw
             typer.secho("  Invalid selection.", fg=typer.colors.RED)
 
-    def prompt_filters(adapter_key: str) -> Optional[Dict[str, Any]]:
+    def prompt_filters(adapter_key: str) -> dict[str, Any] | None:
         traits = api_adapter_traits(adapter_key)
         keys = _coerce_filter_keys(traits)
         # Adapter-only: if adapter doesn't declare filters, don't offer them.
@@ -2766,18 +2771,18 @@ def interactive(
         typer.secho(
             "\nAdapter filters/dimensions (adapter-defined):", fg=typer.colors.BLUE, bold=True
         )
-        out: Dict[str, Any] = {}
+        out: dict[str, Any] = {}
         for k in keys:
             # If adapter exposes options (dict shape), show a menu; else prompt raw.
-            options: List[str] = []
+            options: list[str] = []
             if isinstance(traits.get("filters"), dict) and k in cast(
-                Dict[str, Any], traits["filters"]
+                dict[str, Any], traits["filters"]
             ):
-                options = _as_str_list(cast(Dict[str, Any], traits["filters"]).get(k))
+                options = _as_str_list(cast(dict[str, Any], traits["filters"]).get(k))
             elif isinstance(traits.get("dimensions"), dict) and k in cast(
-                Dict[str, Any], traits["dimensions"]
+                dict[str, Any], traits["dimensions"]
             ):
-                options = _as_str_list(cast(Dict[str, Any], traits["dimensions"]).get(k))
+                options = _as_str_list(cast(dict[str, Any], traits["dimensions"]).get(k))
 
             if options:
                 chosen = menu_select(f"{k}:", ["(skip)"] + options, 0)
@@ -2799,7 +2804,7 @@ def interactive(
     adapter_key = menu_select("Adapters:", names, 0)
 
     presets = api_adapter_weight_presets(adapter_key)
-    weights_override: Optional[Union[Dict[str, float], str]] = None
+    weights_override: dict[str, float] | str | None = None
     if presets:
         chosen = menu_select("Weight presets:", presets, 0)
         weights_override = chosen
@@ -2836,7 +2841,7 @@ def interactive(
             raise typer.Exit(1)
 
         results = api_score_batch(adapter_key, raw_rows, weights_override, None, None, filters)
-        prof_list = _detect_profiles_from_results(cast(List[Mapping[str, Any]], results))
+        prof_list = _detect_profiles_from_results(cast(list[Mapping[str, Any]], results))
 
         rows_out: Rows = []
         for i in range(len(raw_rows)):
@@ -2861,7 +2866,7 @@ def interactive(
         for r in rows_out:
             r.pop("_i", None)
 
-        profile_cols: List[Tuple[str, str]] = []
+        profile_cols: list[tuple[str, str]] = []
         for p in prof_list:
             if str(p).strip().upper() == "PRI":
                 continue
@@ -2881,7 +2886,7 @@ def interactive(
         return
 
     # single
-    raw_row: Dict[str, Any] = {}
+    raw_row: dict[str, Any] = {}
     player_name = str(typer.prompt("Player name (for display)", default="")).strip()
     if player_name:
         raw_row["display_name"] = player_name
@@ -2983,17 +2988,15 @@ def score(
         Path("stats.csv"),
         help="YAML/CSV understood by your adapter mapping (server-side), or '-' for CSV from stdin.",
     ),
-    weights: Optional[Path] = typer.Option(
-        None, "--weights", help="YAML mapping of {bucket: weight}"
-    ),
-    weights_preset: Optional[str] = typer.Option(
+    weights: Path | None = typer.Option(None, "--weights", help="YAML mapping of {bucket: weight}"),
+    weights_preset: str | None = typer.Option(
         None, "--weights-preset", help="Preset name you want to send"
     ),
-    out: Optional[Path] = typer.Option(None, "--out", help="Write results (format via --fmt)"),
+    out: Path | None = typer.Option(None, "--out", help="Write results (format via --fmt)"),
     include_headers: bool = typer.Option(
         True, "--headers/--no-headers", help="Include header row for CSV output"
     ),
-    timing: Optional[bool] = typer.Option(
+    timing: bool | None = typer.Option(
         None, "--timing/--no-timing", help="(Client flag only) — server may ignore."
     ),
     caps: str = typer.Option(
@@ -3009,11 +3012,11 @@ def score(
         help="Output format: csv|table|md|json|jsonl",
         case_sensitive=False,
     ),
-    name_col: List[str] = typer.Option(
+    name_col: list[str] = typer.Option(
         [], "--name-col", help="Preferred name column(s); first non-empty wins."
     ),
     limit: int = typer.Option(0, "--limit", min=0, help="Limit rows shown (0=all)"),
-    profiles: List[str] = typer.Option(
+    profiles: list[str] = typer.Option(
         [],
         "--profile",
         "--profiles",
@@ -3038,7 +3041,7 @@ def score(
     pretty: bool = typer.Option(
         False, "--pretty/--no-pretty", help="For json output: pretty-print JSON."
     ),
-    filters: List[str] = typer.Option(
+    filters: list[str] = typer.Option(
         [],
         "--filter",
         "--filters",
@@ -3058,7 +3061,7 @@ def score(
 
     raw_rows: Rows = list(_read_rows(input_path))
 
-    weights_override: Optional[Union[Dict[str, float], str]] = None
+    weights_override: dict[str, float] | str | None = None
     if weights and weights_preset:
         raise typer.BadParameter("Specify either --weights or --weights-preset, not both.")
     if weights:
@@ -3074,7 +3077,7 @@ def score(
     # for CLI flags we keep them (power-user), but if we can detect declared keys, validate.
     declared_keys = _coerce_filter_keys(api_adapter_traits(adapter))
     if declared_keys and filters_dict:
-        unknown = sorted([k for k in filters_dict.keys() if k not in set(declared_keys)])
+        unknown = sorted([k for k in filters_dict if k not in set(declared_keys)])
         if unknown:
             typer.secho(
                 f"Warning: adapter '{adapter}' did not declare filter(s): {', '.join(unknown)} (sending anyway).",
@@ -3095,7 +3098,7 @@ def score(
     prof_norm = [p for p in prof_in if p.strip()]
     want_all = any(p.strip().lower() == "all" for p in prof_norm)
 
-    detected = _detect_profiles_from_results(cast(List[Mapping[str, Any]], results))
+    detected = _detect_profiles_from_results(cast(list[Mapping[str, Any]], results))
     if want_all:
         prof_list = detected
     else:
@@ -3141,7 +3144,8 @@ def score(
     def _num(v: Any) -> float:
         try:
             return float(v)
-        except Exception:
+        # Preserve numeric fallback for arbitrary adapter-provided values.
+        except Exception:  # noqa: BLE001
             return 0.0
 
     def _sort_val(r: Row) -> float:
@@ -3162,7 +3166,7 @@ def score(
 
     view = rows_out[: (limit or len(rows_out))]
 
-    profile_cols: List[Tuple[str, str]] = []
+    profile_cols: list[tuple[str, str]] = []
     for p in prof_list:
         if str(p).strip().upper() == "PRI":
             continue
@@ -3170,7 +3174,7 @@ def score(
         key = _slug_profile_key(p)
         profile_cols.append((hdr, key))
 
-    cols_table: List[Tuple[str, str]] = [
+    cols_table: list[tuple[str, str]] = [
         ("Rank", "__rank__"),
         ("Name", "name"),
         ("PRI", "pri"),
@@ -3181,7 +3185,7 @@ def score(
         cols_table.append(("Pct", "percentile"))
     cols_table.append(("Context", "context_used"))
 
-    out_fields: List[str] = ["name", "pri"]
+    out_fields: list[str] = ["name", "pri"]
     for p in prof_list:
         if str(p).strip().upper() == "PRI":
             continue
@@ -3277,20 +3281,21 @@ def _print_payload(data: Any, *, fmt: str = "json", pretty: bool = True) -> None
         echo_clean_auto(data)
 
 
-def _read_jsonish_arg(value: Optional[str], *, default: Any = None, name: str = "value") -> Any:
+def _read_jsonish_arg(value: str | None, *, default: Any = None, name: str = "value") -> Any:
     if value is None or value == "":
         return default
     s = value.strip()
     try:
         return json.loads(s)
-    except Exception:
+    # JSON decoding failures trigger existing YAML fallback.
+    except (ValueError, TypeError):
         try:
             return _yaml_load_text(s)
         except Exception as e:
             raise typer.BadParameter(f"Could not parse {name} as JSON/YAML: {e}") from e
 
 
-def _read_jsonish_file(path: Optional[Path], *, default: Any = None, name: str = "file") -> Any:
+def _read_jsonish_file(path: Path | None, *, default: Any = None, name: str = "file") -> Any:
     if path is None:
         return default
     try:
@@ -3299,8 +3304,8 @@ def _read_jsonish_file(path: Optional[Path], *, default: Any = None, name: str =
         raise typer.BadParameter(f"Could not read {name} {path}: {e}") from e
 
 
-def _merge_row_items(row_json: Optional[str], kv: List[str]) -> Dict[str, Any]:
-    out: Dict[str, Any] = {}
+def _merge_row_items(row_json: str | None, kv: list[str]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
     if row_json:
         parsed = _read_jsonish_arg(row_json, default={}, name="--row")
         if not isinstance(parsed, Mapping):
@@ -3311,9 +3316,7 @@ def _merge_row_items(row_json: Optional[str], kv: List[str]) -> Dict[str, Any]:
     return out
 
 
-def _load_weights_arg(
-    weights: Optional[Path], preset: Optional[str]
-) -> Optional[Union[Dict[str, float], str]]:
+def _load_weights_arg(weights: Path | None, preset: str | None) -> dict[str, float] | str | None:
     if weights and preset:
         raise typer.BadParameter("Specify either --weights or --weights-preset, not both.")
     if preset:
@@ -3334,7 +3337,7 @@ def _score_output_options(  # pyright: ignore[reportUnusedFunction]
     show_buckets: bool,
     show_context: bool,
     percentiles: bool,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     return {
         "show_weights": show_weights,
         "hide_pri_raw": hide_pri_raw,
@@ -3345,11 +3348,12 @@ def _score_output_options(  # pyright: ignore[reportUnusedFunction]
     }
 
 
-def _expr_identifiers(expr: Any) -> List[str]:
+def _expr_identifiers(expr: Any) -> list[str]:
     """Return variable-like identifiers referenced by a safe adapter expression."""
     try:
         tree = ast.parse(str(expr), mode="eval")
-    except Exception:
+    # Expected expression parsing failures.
+    except (SyntaxError, ValueError, TypeError, RecursionError):
         return []
 
     called: set[str] = set()
@@ -3362,23 +3366,23 @@ def _expr_identifiers(expr: Any) -> List[str]:
     return sorted(n for n in names if n not in called)
 
 
-def _local_adapter_spec_payload(adapter: str) -> Dict[str, Any]:
+def _local_adapter_spec_payload(adapter: str) -> dict[str, Any]:
     from dataclasses import asdict, is_dataclass
 
     from statline.core.adapters.loader import load_spec as _load_spec_local
 
     spec = _load_spec_local(adapter)
     raw = asdict(spec) if is_dataclass(spec) else dict(spec)  # type: ignore[arg-type]
-    return cast(Dict[str, Any], _normalize_for_display(raw))
+    return cast(dict[str, Any], _normalize_for_display(raw))
 
 
-def _local_adapter_traits_payload(adapter: str) -> Dict[str, Any]:
+def _local_adapter_traits_payload(adapter: str) -> dict[str, Any]:
     from statline.core.adapters.loader import load_spec as _load_spec_local
 
     spec = _load_spec_local(adapter)
 
-    def metric_keys() -> List[str]:
-        out: List[str] = []
+    def metric_keys() -> list[str]:
+        out: list[str] = []
         for m in getattr(spec, "metrics", []) or []:
             k = getattr(m, "key", None)
             if k:
@@ -3389,8 +3393,8 @@ def _local_adapter_traits_payload(adapter: str) -> Dict[str, Any]:
                 out.append(str(k))
         return _as_str_list(out)
 
-    def inputs() -> List[str]:
-        out: List[str] = []
+    def inputs() -> list[str]:
+        out: list[str] = []
         for m in getattr(spec, "metrics", []) or []:
             src = getattr(m, "source", None)
             field = getattr(src, "field", None) if src is not None else None
@@ -3399,7 +3403,7 @@ def _local_adapter_traits_payload(adapter: str) -> Dict[str, Any]:
                 out.append(str(field))
             elif expr:
                 out.extend(_expr_identifiers(expr))
-        for d in (getattr(spec, "dimensions", {}) or {}).keys():
+        for d in getattr(spec, "dimensions", {}) or {}:
             out.append(str(d))
         for f in (getattr(spec, "filters", {}) or {}).values():
             fld = getattr(f, "field", None)
@@ -3407,11 +3411,11 @@ def _local_adapter_traits_payload(adapter: str) -> Dict[str, Any]:
                 out.append(str(fld))
         return _as_str_list(out)
 
-    dimensions: Dict[str, Any] = {}
+    dimensions: dict[str, Any] = {}
     for key, dim in (getattr(spec, "dimensions", {}) or {}).items():
         dimensions[str(key)] = list(getattr(dim, "values", ()) or ())
 
-    filters: Dict[str, Any] = {}
+    filters: dict[str, Any] = {}
     for key, flt in (getattr(spec, "filters", {}) or {}).items():
         filters[str(key)] = {
             "type": getattr(flt, "type", "metric"),
@@ -3437,14 +3441,14 @@ def _local_adapter_traits_payload(adapter: str) -> Dict[str, Any]:
     }
 
 
-def _local_map_batch(adapter: str, rows: Rows) -> List[Dict[str, Any]]:
+def _local_map_batch(adapter: str, rows: Rows) -> list[dict[str, Any]]:
     from statline.core.calculator import safe_map_raw
 
     adp = load_adapter(adapter)
     return [safe_map_raw(adp, r) for r in rows]
 
 
-def _local_map_row(adapter: str, row: Row) -> Dict[str, Any]:
+def _local_map_row(adapter: str, row: Row) -> dict[str, Any]:
     return _local_map_batch(adapter, [row])[0]
 
 
@@ -3452,12 +3456,12 @@ def _local_calc_batch(
     adapter: str,
     rows: Rows,
     *,
-    weights_arg: Optional[Union[Dict[str, float], str]] = None,
-    penalties_override: Optional[Dict[str, float]] = None,
-    output: Optional[Dict[str, Any]] = None,
-    context: Optional[Dict[str, Dict[str, float]]] = None,
-    caps_override: Optional[Dict[str, float]] = None,
-) -> List[Dict[str, Any]]:
+    weights_arg: dict[str, float] | str | None = None,
+    penalties_override: dict[str, float] | None = None,
+    output: dict[str, Any] | None = None,
+    context: dict[str, dict[str, float]] | None = None,
+    caps_override: dict[str, float] | None = None,
+) -> list[dict[str, Any]]:
     from statline.core.scoring import calculate_pri
 
     adp = load_adapter(adapter)
@@ -3475,7 +3479,7 @@ def _local_calc_batch(
     return [dict(x) for x in res]
 
 
-def _local_calc_row(adapter: str, row: Row, **kwargs: Any) -> Dict[str, Any]:
+def _local_calc_row(adapter: str, row: Row, **kwargs: Any) -> dict[str, Any]:
     return _local_calc_batch(adapter, [row], **kwargs)[0]
 
 
@@ -3499,10 +3503,10 @@ def _wire_format_to_path(path: Path, data: Any, *, fmt: str, include_headers: bo
         if not rows:
             path.write_text("", encoding="utf-8")
             return
-        fields: List[str] = []
+        fields: list[str] = []
         for r in rows:  # pyright: ignore[reportUnknownVariableType]
             if isinstance(r, Mapping):
-                for k in r.keys():  # pyright: ignore[reportUnknownVariableType]
+                for k in r:  # pyright: ignore[reportUnknownVariableType]
                     ks = str(k)  # pyright: ignore[reportUnknownArgumentType]
                     if ks not in fields:
                         fields.append(ks)
@@ -3683,8 +3687,8 @@ def adapter_filters_cmd(
 
 @adapter_app.command("sniff")
 def adapter_sniff_cmd(
-    headers: List[str] = typer.Argument(None, help="Header names, or omit and use --file."),
-    file: Optional[Path] = typer.Option(
+    headers: list[str] = typer.Argument(None, help="Header names, or omit and use --file."),
+    file: Path | None = typer.Option(
         None, "--file", "-f", help="CSV/YAML/JSON file whose first row/header should be sniffed."
     ),
     source: str = typer.Option("auto", "--source", help="auto|local|remote", case_sensitive=False),
@@ -3696,8 +3700,9 @@ def adapter_sniff_cmd(
         try:
             rows = list(_read_rows(file))
             if rows:
-                header_list.extend(str(k) for k in rows[0].keys())
-        except Exception:
+                header_list.extend(str(k) for k in rows[0])
+        # Preserve CSV header fallback when the primary reader fails.
+        except Exception:  # noqa: BLE001
             from statline.slapi.storage.csv import peek_headers
 
             header_list.extend(peek_headers(file))
@@ -3710,7 +3715,7 @@ def adapter_sniff_cmd(
         # The packaged sniff helper only considers require_any_headers in this rc;
         # the CLI handles both require_any_headers and require_all_headers so
         # adapters like eba_players/valorant are discoverable from real CSVs.
-        matches: List[str] = []
+        matches: list[str] = []
         hset = {str(h).strip().lower() for h in header_list if str(h).strip()}
         for name in _local_adapter_names():
             try:
@@ -3722,7 +3727,8 @@ def adapter_sniff_cmd(
                 all_set = {str(h).strip().lower() for h in all_headers if str(h).strip()}
                 if (any_set and (any_set & hset)) or (all_set and all_set.issubset(hset)):
                     matches.append(str(getattr(adp, "key", name)))
-            except Exception:
+            # Isolate adapter discovery failures so other candidates remain available.
+            except Exception:  # noqa: BLE001, S112
                 continue
         data = {"adapters": _as_str_list(matches), "headers": header_list}
     _print_payload(data)
@@ -3731,10 +3737,8 @@ def adapter_sniff_cmd(
 @map_app.command("row")
 def map_row_cmd(
     adapter: str = typer.Option(..., "--adapter", "-a"),
-    row: Optional[str] = typer.Option(
-        None, "--row", help="JSON/YAML object containing raw fields."
-    ),
-    kv: List[str] = typer.Option(
+    row: str | None = typer.Option(None, "--row", help="JSON/YAML object containing raw fields."),
+    kv: list[str] = typer.Option(
         [], "--set", "-s", help="Raw field assignment, e.g. ppg=25. Repeatable or comma-separated."
     ),
     source: str = typer.Option("auto", "--source", help="auto|local|remote", case_sensitive=False),
@@ -3757,7 +3761,7 @@ def map_batch_cmd(
     input_path: Path = typer.Argument(..., help="CSV/YAML/JSON rows, or '-' for CSV stdin."),
     adapter: str = typer.Option(..., "--adapter", "-a"),
     source: str = typer.Option("auto", "--source", help="auto|local|remote", case_sensitive=False),
-    out: Optional[Path] = typer.Option(None, "--out"),
+    out: Path | None = typer.Option(None, "--out"),
     fmt: str = typer.Option("json", "--fmt", help="json|jsonl|csv|clean", case_sensitive=False),
     include_headers: bool = typer.Option(True, "--headers/--no-headers"),
 ) -> None:
@@ -3777,18 +3781,18 @@ def map_batch_cmd(
 @calc_app.command("row")
 def calc_row_cmd(
     adapter: str = typer.Option(..., "--adapter", "-a"),
-    row: Optional[str] = typer.Option(
+    row: str | None = typer.Option(
         None, "--row", help="JSON/YAML object containing mapped metrics."
     ),
-    kv: List[str] = typer.Option(
+    kv: list[str] = typer.Option(
         [], "--set", "-s", help="Mapped metric assignment. Repeatable or comma-separated."
     ),
-    weights: Optional[Path] = typer.Option(None, "--weights"),
-    weights_preset: Optional[str] = typer.Option(None, "--weights-preset"),
-    penalties: Optional[str] = typer.Option(
+    weights: Path | None = typer.Option(None, "--weights"),
+    weights_preset: str | None = typer.Option(None, "--weights-preset"),
+    penalties: str | None = typer.Option(
         None, "--penalties", help="JSON/YAML bucket penalty mapping."
     ),
-    output: Optional[str] = typer.Option(None, "--output", help="JSON/YAML output toggle mapping."),
+    output: str | None = typer.Option(None, "--output", help="JSON/YAML output toggle mapping."),
     source: str = typer.Option("auto", "--source", help="auto|local|remote", case_sensitive=False),
     fmt: str = typer.Option("json", "--fmt", help="json|clean", case_sensitive=False),
 ) -> None:
@@ -3799,12 +3803,12 @@ def calc_row_cmd(
         raise typer.BadParameter("Provide --row JSON/YAML or --set metric=value options.")
     weights_arg = _load_weights_arg(weights, weights_preset)
     penalties_override = cast(
-        Optional[Dict[str, float]], _read_jsonish_arg(penalties, default=None, name="--penalties")
+        dict[str, float] | None, _read_jsonish_arg(penalties, default=None, name="--penalties")
     )
     output_dict = cast(
-        Optional[Dict[str, Any]], _read_jsonish_arg(output, default=None, name="--output")
+        dict[str, Any] | None, _read_jsonish_arg(output, default=None, name="--output")
     )
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "adapter": adapter,
         "row": mapped,
         "weights": weights_arg,
@@ -3829,17 +3833,17 @@ def calc_row_cmd(
 def calc_batch_cmd(
     input_path: Path = typer.Argument(..., help="CSV/YAML/JSON mapped metric rows."),
     adapter: str = typer.Option(..., "--adapter", "-a"),
-    weights: Optional[Path] = typer.Option(None, "--weights"),
-    weights_preset: Optional[str] = typer.Option(None, "--weights-preset"),
-    penalties: Optional[str] = typer.Option(
+    weights: Path | None = typer.Option(None, "--weights"),
+    weights_preset: str | None = typer.Option(None, "--weights-preset"),
+    penalties: str | None = typer.Option(
         None, "--penalties", help="JSON/YAML bucket penalty mapping."
     ),
-    output: Optional[str] = typer.Option(None, "--output", help="JSON/YAML output toggle mapping."),
+    output: str | None = typer.Option(None, "--output", help="JSON/YAML output toggle mapping."),
     caps_mode: str = typer.Option(
         "batch", "--caps-mode", help="batch|clamps", case_sensitive=False
     ),
     source: str = typer.Option("auto", "--source", help="auto|local|remote", case_sensitive=False),
-    out: Optional[Path] = typer.Option(None, "--out"),
+    out: Path | None = typer.Option(None, "--out"),
     fmt: str = typer.Option("json", "--fmt", help="json|jsonl|csv|clean", case_sensitive=False),
 ) -> None:
     """Score already-mapped metric rows. This mirrors /v3/calc/pri/batch."""
@@ -3847,12 +3851,12 @@ def calc_batch_cmd(
     rows = list(_read_rows(input_path))
     weights_arg = _load_weights_arg(weights, weights_preset)
     penalties_override = cast(
-        Optional[Dict[str, float]], _read_jsonish_arg(penalties, default=None, name="--penalties")
+        dict[str, float] | None, _read_jsonish_arg(penalties, default=None, name="--penalties")
     )
     output_dict = cast(
-        Optional[Dict[str, Any]], _read_jsonish_arg(output, default=None, name="--output")
+        dict[str, Any] | None, _read_jsonish_arg(output, default=None, name="--output")
     )
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "adapter": adapter,
         "rows": rows,
         "weights": weights_arg,
@@ -4020,7 +4024,7 @@ def serve_cmd(
             context: Any = None,
             caps_override: Any = None,
             timing: Any = None,
-        ) -> List[Any]:
+        ) -> list[Any]:
             return [
                 _CompatPRIResult(r)
                 for r in score_rows_from_raw(
@@ -4037,9 +4041,9 @@ def serve_cmd(
             ]
 
         if not hasattr(core_scoring, "calculate_pri_single"):
-            setattr(core_scoring, "calculate_pri_single", calculate_pri_single)
+            setattr(core_scoring, "calculate_pri_single", calculate_pri_single)  # noqa: B010
         if not hasattr(core_scoring, "calculate_pri_batch"):
-            setattr(core_scoring, "calculate_pri_batch", calculate_pri_batch)
+            setattr(core_scoring, "calculate_pri_batch", calculate_pri_batch)  # noqa: B010
 
     _install_rc_scoring_compat()
 
@@ -4152,7 +4156,7 @@ def cache_config_cmd(scope: str = typer.Argument(...)) -> None:
 @cache_app.command("touch")
 def cache_touch_cmd(
     scope: str = typer.Argument(...),
-    last_sync_ts: Optional[int] = typer.Option(None, "--last-sync-ts"),
+    last_sync_ts: int | None = typer.Option(None, "--last-sync-ts"),
 ) -> None:
     """Create/update cache sync config for a scope."""
     ensure_banner()
@@ -4220,7 +4224,7 @@ def cache_entities_cmd(
 @cache_app.command("metrics")
 def cache_metrics_cmd(
     scope: str = typer.Argument(...),
-    fuzzy_key: Optional[str] = typer.Option(None, "--fuzzy-key"),
+    fuzzy_key: str | None = typer.Option(None, "--fuzzy-key"),
     limit: int = typer.Option(0, "--limit"),
 ) -> None:
     """List cached metrics for a scope or one entity."""
@@ -4269,7 +4273,7 @@ def storage_csv_read_cmd(
 def storage_csv_write_cmd(
     input_path: Path = typer.Argument(..., help="JSON/YAML rows to write."),
     out: Path = typer.Option(..., "--out"),
-    fields: List[str] = typer.Option(
+    fields: list[str] = typer.Option(
         [], "--field", help="Field order; repeatable or comma-separated."
     ),
     include_headers: bool = typer.Option(True, "--headers/--no-headers"),
@@ -4293,7 +4297,7 @@ def storage_csv_write_cmd(
 
 @weights_app.command("normalize")
 def weights_normalize_cmd(
-    items: List[str] = typer.Argument(..., help="key=value weight pairs."),
+    items: list[str] = typer.Argument(..., help="key=value weight pairs."),
 ) -> None:
     """L1-normalize arbitrary weights using statline.core.weights.normalize_weights."""
     ensure_banner()
@@ -4307,8 +4311,8 @@ def weights_normalize_cmd(
 @weights_app.command("resolve")
 def weights_resolve_cmd(
     adapter: str = typer.Option(..., "--adapter", "-a"),
-    preset: Optional[str] = typer.Option(None, "--preset"),
-    override: List[str] = typer.Option(
+    preset: str | None = typer.Option(None, "--preset"),
+    override: list[str] = typer.Option(
         [], "--override", help="bucket=value override; repeatable or comma-separated."
     ),
 ) -> None:
@@ -4330,7 +4334,8 @@ def main() -> None:
         raise
     except KeyboardInterrupt:
         raise typer.Exit(code=130)
-    except Exception as e:
+    # CLI command boundary converts unexpected failures to existing user-facing errors.
+    except Exception as e:  # noqa: BLE001
         print(f"Error: {e}", file=sys.stderr)
         raise typer.Exit(code=1)
 
