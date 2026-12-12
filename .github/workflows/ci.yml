@@ -85,7 +85,7 @@ jobs:
         run: uv venv --python 3.14
 
       - name: Install dev dependencies
-        run: uv pip install -e ".[dev]"
+        run: uv sync --locked --extra dev
 
       - name: Mypy core
         run: uv run --no-sync python -m mypy --config-file mypy-core.ini statline scripts tests

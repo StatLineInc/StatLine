@@ -7,6 +7,7 @@ import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from typing import Literal
 
 # Running `python scripts/build_release.py` puts scripts/ rather than the
 # repository root on sys.path. Support that entry point and module execution.
@@ -100,7 +101,7 @@ def main() -> int:
     paths = release_files(source)
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.suffix == ".tar" or target.name.endswith(".tar.gz"):
-        mode = "w:gz" if target.name.endswith(".tar.gz") else "w"
+        mode: Literal["w:gz", "w"] = "w:gz" if target.name.endswith(".tar.gz") else "w"
         with tarfile.open(target, mode) as archive:
             for path in paths:
                 item = tarfile.TarInfo("StatLine/" + path.relative_to(source).as_posix())

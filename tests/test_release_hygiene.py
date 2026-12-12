@@ -121,5 +121,6 @@ def test_rc7_import_preserves_disabled_automatic_gc() -> None:
         ],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr

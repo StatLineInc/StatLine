@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "statline"
 version = "4.0.0rc7"
-description = "StatLine — weighted player scoring, efficiency modeling, CLI + adapter tooling"
+description = "An adapter-driven analytics and scoring framework for statistical evaluation, performance modeling, and competitive ranking."
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "LicenseRef-SIUL-O-1.0"
@@ -69,7 +69,6 @@ dependencies = [
 app = [
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
-  "httpx2>=2.0,<3.0",
   "textual>=8.0,<9.0",
 ]
 
@@ -100,9 +99,7 @@ gateway = [
 all = [
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
-  "httpx2>=2.0,<3.0",
   "textual>=8.0,<9.0",
-
   "cryptography>=42.0,<47.0",
   "pydantic>=2.6,<3.0",
   "fastapi>=0.110,<1.0",
@@ -201,7 +198,9 @@ Legal = "https://github.com/StatLineInc/StatLine/tree/main/legal"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-src = ["statline", "tests"]
+src = ["statline", "scripts", "tests"]
+respect-gitignore = true
+force-exclude = true
 
 [tool.ruff.lint]
 extend-select = ["I"]
@@ -236,9 +235,21 @@ module = [
 ignore_missing_imports = true
 
 [tool.pyright]
+pythonVersion = "3.10"
 typeCheckingMode = "strict"
 stubPath = "typings"
 reportMissingTypeStubs = "none"
+
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["."]
+reportUnknownVariableType = "warning"
+reportUnknownMemberType = "warning"
+reportUnknownArgumentType = "warning"
+reportUnknownParameterType = "warning"
+
+[[tool.pyright.executionEnvironments]]
+root = "."
 
 exclude = [
   ".venv",
@@ -261,8 +272,13 @@ exclude = [
 ]
 
 [tool.pytest.ini_options]
-addopts = "-ra"
+addopts = "-ra --strict-config --strict-markers"
 testpaths = ["tests"]
+
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+
+xfail_strict = true
 
 [tool.coverage.run]
 branch = true
@@ -404,6 +420,9 @@ include = [
   "TRADEMARK_POLICY.md",
   "legal/**/*.md",
   "mypy.ini",
+  "mypy-core.ini",
+  "mypy-nice.ini",
+  "uv.lock",
   "pyproject.toml",
 ]
 
