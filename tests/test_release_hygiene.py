@@ -109,7 +109,7 @@ def test_wheel_force_includes_exist_and_are_public() -> None:
         assert force[path] == f"statline/{path}"
 
 
-def test_rc7_import_preserves_disabled_automatic_gc() -> None:
+def test_rc8_dev0_import_preserves_disabled_automatic_gc() -> None:
     import subprocess
     import sys
 

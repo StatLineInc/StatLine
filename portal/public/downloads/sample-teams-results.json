@@ -1,7 +1,7 @@
 {
   "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T09:55:59.306914+00:00",
-  "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
+  "generated_at": "2026-12-12T12:47:59.142821+00:00",
+  "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
   "adapter": "sample.teams",
   "adapter_version": "4.0.0",
   "dataset": "SAMPLE/sample_teams.csv",

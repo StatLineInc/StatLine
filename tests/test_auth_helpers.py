@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import base64
-import json
 
+import orjson
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import HTTPException
@@ -129,7 +129,7 @@ def test_regtoken_expiry_is_checked_before_signature(monkeypatch: pytest.MonkeyP
         "exp": 1,
         "kid": "kid",
     }
-    raw = service._b64u_encode(json.dumps(payload).encode())
+    raw = service._b64u_encode(orjson.dumps(payload))
     signature = service._b64u_encode(b"0" * 64)
     with pytest.raises(HTTPException) as expired:
         service.verify_regtoken(f"reg_{raw}.{signature}")

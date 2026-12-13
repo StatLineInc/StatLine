@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import importlib
-import json
 import sys
 import zipfile
 from pathlib import Path
 
+import orjson
 import pytest
 import yaml
 from fastapi import FastAPI
@@ -79,7 +79,7 @@ def test_cache_diagnostics_and_structured_stage_events() -> None:
 def test_cache_cli_does_not_misformat_numeric_hits_as_timestamps() -> None:
     result = CliRunner().invoke(cli_app, ["--mode", "local", "adapter", "cache-info"])
     assert result.exit_code == 0, result.output
-    data = json.loads(result.stdout[result.stdout.index("{") :])
+    data = orjson.loads(result.stdout[result.stdout.index("{") :])
     assert isinstance(data["adapters"]["hits"], int)
     assert isinstance(data["adapters"]["misses"], int)
     assert isinstance(data["adapters"]["last_rebuild_ms"], float)
@@ -103,7 +103,8 @@ def test_official_browser_origins_have_cors_without_env(
     monkeypatch.delenv("STATLINE_PORTAL_ORIGINS", raising=False)
     api = FastAPI()
     configure_portal_cors(api)
-    with TestClient(api) as client:
+    client: TestClient = TestClient(api)
+    with client:
         preflight = client.options(
             "/v4/score",
             headers={
@@ -118,7 +119,8 @@ def test_official_browser_origins_have_cors_without_env(
 
 
 def test_api_styled_docs_preserve_native_authorize() -> None:
-    with TestClient(app) as client:
+    client: TestClient = TestClient(app)
+    with client:
         response = client.get("/rtfm")
         assert response.status_code == 200
         assert 'fetch("/openapi.json"' in response.text
@@ -131,7 +133,8 @@ def test_api_styled_docs_preserve_native_authorize() -> None:
 
 
 def test_inspection_api_still_requires_userbase_scope() -> None:
-    with TestClient(app) as client:
+    client: TestClient = TestClient(app)
+    with client:
         response = client.get("/v4/inspect/dataset", params={"dataset": "sample_players.csv"})
         assert response.status_code == 401
 

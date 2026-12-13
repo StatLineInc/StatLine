@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import shutil
 import sys
 import tempfile
@@ -13,6 +12,7 @@ from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 from typing import Any, TextIO, cast
 
+import orjson
 import yaml
 
 from statline.core.adapters.compile import compile_adapter
@@ -135,11 +135,11 @@ def _write_machine_output(
 ) -> None:
     format_lower = format_name.casefold()
     if format_lower == "json":
-        json.dump(list(rows), output, ensure_ascii=False, indent=2)
+        output.write(orjson.dumps(list(rows), option=orjson.OPT_INDENT_2).decode("utf-8"))
         output.write("\n")
         return
     if format_lower == "jsonl":
-        output.writelines(json.dumps(dict(row), ensure_ascii=False) + "\n" for row in rows)
+        output.writelines(orjson.dumps(dict(row)).decode("utf-8") + "\n" for row in rows)
         return
     if format_lower == "csv":
         fields: list[str] = []
@@ -420,7 +420,7 @@ def run_statpack(
 
         return 0
 
-    except Exception as error:  # noqa: BLE001 - StatPack runner is an execution boundary
+    except (OSError, ValueError, TypeError, KeyError, csv.Error, yaml.YAMLError) as error:
         err.write(f"Error: {error}\n")
 
         if times is not None and times.items:

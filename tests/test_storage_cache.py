@@ -99,11 +99,24 @@ def test_refresh_all_scopes_isolates_failures(
         assert ttl_sec == 10
         assert force
         if scope == "b":
-            raise RuntimeError("boom")
+            raise cache.ScopeSyncError("boom")
         return 7
 
     monkeypatch.setattr(cache, "sync_scope_if_stale", fake_sync)
     assert cache.refresh_all_scopes(ttl_sec=10, force=True) == {"a": 7, "b": -1}
+
+
+def test_refresh_all_scopes_propagates_unexpected_failure(
+    cache_db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache.update_scope_config("a", last_sync_ts=1)
+
+    def broken_sync(scope: str, *, ttl_sec: int, force: bool) -> int:
+        raise RuntimeError("unexpected failure")
+
+    monkeypatch.setattr(cache, "sync_scope_if_stale", broken_sync)
+    with pytest.raises(RuntimeError, match="unexpected failure"):
+        cache.refresh_all_scopes(force=True)
 
 
 def test_entity_and_metric_queries(cache_db: Path) -> None:

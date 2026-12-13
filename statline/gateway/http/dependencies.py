@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import (  # pyright: ignore[reportUnknownVariableType]
+from fastapi import (
     Depends,
-    Header,  # pyright: ignore[reportUnknownVariableType]
+    Header,
     HTTPException,
     Security,
 )

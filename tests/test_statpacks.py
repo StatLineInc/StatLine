@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import io
-import json
 import zipfile
 from pathlib import Path
 
+import orjson
 import pytest
 from statline.app.cli.main import app
 from statline.core.adapters.load import load_spec
@@ -53,7 +53,7 @@ def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
         stderr=stderr,
     )
 
-    payload = json.loads(stdout.getvalue())
+    payload = orjson.loads(stdout.getvalue())
 
     assert exit_code == 0, stderr.getvalue()
     assert len(payload) == 1

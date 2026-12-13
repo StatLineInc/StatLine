@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import json
 import tempfile
 from pathlib import Path
+
+import orjson
 
 from statline.core.adapters.compile import compile_adapter
 from statline.core.adapters.load import load_spec
@@ -49,7 +50,7 @@ def main() -> None:
             selected_ids=args.select,
             include_pairs=args.explain_pairs,
         )
-        serialized = json.dumps(results, ensure_ascii=False, indent=2) + "\n"
+        serialized = orjson.dumps(results, option=orjson.OPT_INDENT_2).decode("utf-8") + "\n"
         if args.out:
             args.out.write_text(serialized, encoding="utf-8")
         else:

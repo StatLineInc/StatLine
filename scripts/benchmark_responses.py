@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import json
 import statistics
 import sys
 from pathlib import Path
 from time import perf_counter
+
+import orjson
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -43,9 +44,7 @@ def benchmark(adapter: str, dataset: str, repeats: int) -> dict[str, object]:
         encoded = b""
         for _ in range(repeats):
             started = perf_counter()
-            encoded = json.dumps(
-                payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-            ).encode("utf-8")
+            encoded = orjson.dumps(payload)
             encoding_ms.append((perf_counter() - started) * 1000)
         measures[name] = {
             "uncompressed_bytes": len(encoded),
@@ -82,7 +81,7 @@ def main() -> None:
             benchmark("sample.teams", "SAMPLE/sample_teams.csv", args.repeats),
         ],
     }
-    text = json.dumps(report, indent=2) + "\n"
+    text = orjson.dumps(report, option=orjson.OPT_INDENT_2).decode("utf-8") + "\n"
     if args.output:
         args.output.write_text(text)
     print(text)

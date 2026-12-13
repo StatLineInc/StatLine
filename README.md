@@ -4,7 +4,7 @@
 
 It can run completely locally for simple scoring workflows, or against **SLAPI**, the optional StatLine API layer for authenticated remote scoring, adapter inspection, and multi-client deployments.
 
-> **Release target:** **v4.0.0rc7** — preview on [`next`](https://github.com/StatLineInc/StatLine/tree/next).
+> **Release target:** **v4.0.0rc8.dev0** — preview on [`next`](https://github.com/StatLineInc/StatLine/tree/next).
 > **Stable line:** v3 on [`main`](https://github.com/StatLineInc/StatLine/tree/main). The APIs and examples in this checkout describe v4, not v3.
 > **Python:** **3.10 through 3.14**
 > **License:** **SIUL-O-1.0** (not OSI-approved), for material expressly designated under that license. Prior grants and third-party terms remain in force.
@@ -27,7 +27,7 @@ At a high level, StatLine provides:
 
 ---
 
-## v4.0.0rc7 highlights
+## v4.0.0rc8.dev0 highlights
 
 * The Gateway supports opt-in `response_format="compact"`, moving equal context, weights and explanation configuration into `shared` without changing scored values. Legacy remains the default.
 * Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for the synthetic sample models), including through raw and mapped filtering.
@@ -55,16 +55,16 @@ At a high level, StatLine provides:
 
 ## Install
 
-This archive is a patched rc7 checkout. Use `python -m pip install -e ".[all]"` from this checkout to run these changes. Pinning an existing PyPI rc7 package does not apply local source edits. Read [RC7_CHANGES.md](RC7_CHANGES.md) for this source patch and [portal/VALIDATION.md](portal/VALIDATION.md) for the validation status. Do not assume the corresponding version has already been published on PyPI.
+This archive is a patched rc8.dev0 checkout. Use `python -m pip install -e ".[all]"` from this checkout to run these changes. Pinning an existing PyPI rc8.dev0 package does not apply local source edits. See [RC8_DEV0_CHANGES.md](RC8_DEV0_CHANGES.md) for the source patch. Do not assume the corresponding version has already been published on PyPI.
 
-StatLine v4.0.0rc7 has five intended install variants. The StatLine repository is the canonical development and release-composition monorepo; standalone Core, App, and Gateway repositories are generated mirrors of their corresponding paths.
+StatLine v4.0.0rc8.dev0 has five intended install variants. The StatLine repository is the canonical development and release-composition monorepo; standalone Core, App, and Gateway repositories are generated mirrors of their corresponding paths.
 
 | Variant | Command | Capability set |
 | --- | --- | --- |
-| **core** | `pip install "statline==4.0.0rc7"` | Core Python API, scoring, adapters, datasets, and StatPack runtime. |
-| **app** | `pip install "statline[app]==4.0.0rc7"` | Core + CLI/application dependencies + Textual StatLine OS. |
-| **gateway** | `pip install "statline[gateway]==4.0.0rc7"` | Core + authentication, API, and SLAPI serving dependencies. |
-| **all** | `pip install "statline[all]==4.0.0rc7"` | Core + App + Gateway runtime capabilities. |
+| **core** | `pip install "statline==4.0.0rc8.dev0"` | Core Python API, scoring, adapters, datasets, and StatPack runtime. |
+| **app** | `pip install "statline[app]==4.0.0rc8.dev0"` | Core + CLI/application dependencies + Textual StatLine OS. |
+| **gateway** | `pip install "statline[gateway]==4.0.0rc8.dev0"` | Core + authentication, API, and SLAPI serving dependencies. |
+| **all** | `pip install "statline[all]==4.0.0rc8.dev0"` | Core + App + Gateway runtime capabilities. |
 | **dev** | `pip install -e ".[dev]"` | Core + App + Gateway plus tests, typing, docs, packaging, and release tooling. |
 
 For a source checkout, clone the monorepo normally:
@@ -394,7 +394,7 @@ twine check dist/*
 
 ## Legal
 
-The intended RC7 license for expressly designated material is **SIUL-O-1.0** (not OSI-approved); see `LICENSE` and `NOTICE.md`. Prior AGPL grants and third-party terms remain effective. The software license does not grant StatLine trademark rights.
+The intended RC8.dev0 license for expressly designated material is **SIUL-O-1.0** (not OSI-approved); see `LICENSE` and `NOTICE.md`. Prior AGPL grants and third-party terms remain effective. The software license does not grant StatLine trademark rights.
 
 See:
 

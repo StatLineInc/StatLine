@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from fastapi import APIRouter, Depends, HTTPException
 
 from statline.core.adapters import adapter_cache_info, refresh_adapters
@@ -39,19 +40,22 @@ from statline.gateway.http.dependencies import (
     DeviceRowDep,
     require_scope,
 )
+from statline.gateway.http.json_codec import ORJSONRoute
 from statline.gateway.http.models import (
     ApiKeyRequestDecisionIn,
     ApiKeyRequestIn,
     EnrollIn,
 )
 
-auth_router = APIRouter(prefix="/v4/auth", tags=["authentication"])
+auth_router = APIRouter(route_class=ORJSONRoute, prefix="/v4/auth", tags=["authentication"])
 mod_router = APIRouter(
+    route_class=ORJSONRoute,
     prefix="/v4/moderation",
     tags=["moderation"],
     dependencies=[Depends(require_scope(SCOPE_MODERATION))],
 )
 admin_router = APIRouter(
+    route_class=ORJSONRoute,
     prefix="/v4/admin",
     tags=["administration"],
     dependencies=[Depends(require_scope(SCOPE_ADMIN))],
@@ -61,7 +65,7 @@ admin_router = APIRouter(
 def _safe_devkey_fingerprint() -> str | None:
     try:
         return devkey_fingerprint()
-    except Exception:  # noqa: BLE001 - fingerprint is optional metadata
+    except (OSError, RuntimeError, TypeError, ValueError, UnsupportedAlgorithm):
         return None
 
 

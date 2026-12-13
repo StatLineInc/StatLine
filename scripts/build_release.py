@@ -49,7 +49,7 @@ ROOT_FILES = {
     "mypy-nice.ini",
     "launch.sh",
     "launch.ps1",
-    "RC7_CHANGES.md",
+    "RC8_DEV0_CHANGES.md",
 }
 BUILD_DIRECTORIES = {
     "dist",

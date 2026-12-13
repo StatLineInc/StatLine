@@ -11,11 +11,20 @@ from pathlib import Path
 from typing import Literal, cast
 
 import httpx2
+import orjson
 from typer.testing import CliRunner
 
 from statline import __version__
 
 SessionMode = Literal["auto", "local", "remote"]
+
+
+class SessionRequestError(RuntimeError):
+    """SLAPI returned an unsuccessful HTTP response."""
+
+
+class SessionResponseError(TypeError):
+    """SLAPI returned an unexpected response structure."""
 
 
 class SessionCommandResult:
@@ -34,7 +43,7 @@ class StatLineSession:
     def _json_object(value: object, *, context: str) -> dict[str, object]:
         """Validate one decoded JSON object at the HTTP boundary."""
         if not isinstance(value, dict):
-            raise TypeError(
+            raise SessionResponseError(
                 f"Invalid {context} response type: expected object, got {type(value).__name__}"
             )
         return cast(dict[str, object], value)
@@ -77,7 +86,13 @@ class StatLineSession:
                 await self._request_json("GET", "/v4/health", authenticated=False),
                 context="health",
             )
-        except Exception as error:  # noqa: BLE001 - OS stays useful without SLAPI
+        except (
+            httpx2.HTTPError,
+            httpx2.InvalidURL,
+            SessionRequestError,
+            SessionResponseError,
+            ValueError,
+        ) as error:
             self.slapi_reachable = False
             self.authenticated = None
             return f"StatLine OS · v{__version__} · SLAPI unavailable: {error}"
@@ -94,7 +109,13 @@ class StatLineSession:
 
         try:
             await self._request_json("GET", "/v4/auth/whoami", authenticated=True)
-        except Exception:  # noqa: BLE001 - health already proved SLAPI is reachable
+        except (
+            httpx2.HTTPError,
+            httpx2.InvalidURL,
+            SessionRequestError,
+            PermissionError,
+            ValueError,
+        ):
             self.authenticated = False
             return f"StatLine OS · v{version} · SLAPI {latency} · unauthenticated"
 
@@ -154,18 +175,21 @@ class StatLineSession:
             headers["Authorization"] = f"Bearer {api_key}"
 
         started = time.perf_counter()
-        response = await self._client.request(method, path, headers=headers, json=json_body)
+        body = None if json_body is None else orjson.dumps(json_body)
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        response = await self._client.request(method, path, headers=headers, content=body)
         self.last_latency_ms = (time.perf_counter() - started) * 1000.0
         if response.is_error:
             detail: object
             try:
-                detail = cast(object, response.json())
+                detail = cast(object, orjson.loads(response.content))
             except ValueError:
                 detail = response.text
-            raise RuntimeError(f"SLAPI {response.status_code}: {detail}")
+            raise SessionRequestError(f"SLAPI {response.status_code}: {detail}")
         if not response.content:
             return {}
-        return cast(object, response.json())
+        return cast(object, orjson.loads(response.content))
 
     def _api_key(self) -> str:
         env_key = (os.getenv("STATLINE_API_KEY") or os.getenv("SLAPI_API_KEY") or "").strip()
@@ -277,9 +301,9 @@ class StatLineSession:
         """Invoke the canonical Typer app in-process so OS and CLI cannot drift."""
         from statline.app.cli.main import app
 
-        inherited = [
+        inherited: list[str] = [
             "--mode",
-            self.mode,
+            str(self.mode),
             "--url",
             self.base_url,
             "--no-timing",

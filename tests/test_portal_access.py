@@ -30,7 +30,8 @@ def portal_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
 
     instance.add_api_route("/test-storage-error", storage_error, methods=["GET"])
     configure_portal_cors(instance)
-    with TestClient(instance) as client:
+    client: TestClient = TestClient(instance)
+    with client:
         yield client
 
 

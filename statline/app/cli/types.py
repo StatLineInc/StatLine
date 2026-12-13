@@ -20,6 +20,10 @@ class SLAPIHttpError(Exception):
         return base if self.detail is None else f"{base} :: {self.detail}"
 
 
+class SLAPIResponseError(ValueError):
+    """SLAPI returned a JSON value with an unexpected shape."""
+
+
 class ViewRow(TypedDict):
     Rank: int
     Name: str
@@ -74,4 +78,11 @@ class BannerFilter(io.TextIOBase):
             return False
 
 
-__all__ = ["BannerFilter", "CsvWriterProtocol", "SLAPIHttpError", "ViewRow", "YamlLikeProtocol"]
+__all__ = [
+    "BannerFilter",
+    "CsvWriterProtocol",
+    "SLAPIHttpError",
+    "SLAPIResponseError",
+    "ViewRow",
+    "YamlLikeProtocol",
+]

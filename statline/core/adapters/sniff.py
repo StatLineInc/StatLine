@@ -9,12 +9,12 @@ from . import registry
 
 
 def _hook_matches(adapter_key: str, headers: list[str]) -> bool:
-    """Run an optional adapter sniff hook without letting plugin errors escape."""
+    """Treat a hook rejecting its input as a non-match; propagate unexpected failures."""
     try:
         hooks = get_hooks(adapter_key)
         sniff_fn = getattr(hooks, "sniff", None)
         return bool(sniff_fn(headers)) if callable(sniff_fn) else False
-    except Exception:  # noqa: BLE001 - third-party/custom hooks must not break discovery
+    except ValueError:
         return False
 
 

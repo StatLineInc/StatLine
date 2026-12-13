@@ -308,10 +308,7 @@ def _ci_get(row: Mapping[str, Any], key: str) -> Any:
         return row.get(key)
     lk = str(key).lower()
     for k in row:
-        try:
-            candidate = str(k).lower()
-        except Exception:  # noqa: BLE001 - malformed custom mapping keys are ignored
-            candidate = None
+        candidate = str(k).lower()
         if candidate == lk:
             return row.get(k)
     return None
@@ -557,7 +554,7 @@ def _passes_dimension_filters(
     dim_filters_any = filters.get("dimensions")
     dim_filters: dict[str, Any] = (
         dict(dim_filters_any) if isinstance(dim_filters_any, Mapping) else {}  # pyright: ignore[reportUnknownArgumentType]
-    )  # pyright: ignore[reportUnknownArgumentType]
+    )
 
     # also accept dimension keys at the top-level
     for dk in dims_any:  # pyright: ignore[reportUnknownVariableType]
@@ -616,7 +613,7 @@ def passes_mapped_filters(
     )
 
 
-def passes_raw_filters(  # pyright: ignore[reportUnusedFunction]
+def passes_raw_filters(
     raw: Mapping[str, Any],
     filters: dict[str, Any] | None,
     *,

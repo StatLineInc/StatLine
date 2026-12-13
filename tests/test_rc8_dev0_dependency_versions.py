@@ -1,4 +1,4 @@
-"""rc7 dependency and version-source regression coverage."""
+"""rc8.dev0 dependency and version-source regression coverage."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import httpx2
+import orjson
 import pytest
 import statline
 from statline import _version
@@ -16,14 +17,16 @@ else:
     import tomli as tomllib
 
 
-def test_rc7_bundles_httpx2_as_a_base_dependency() -> None:
+def test_rc8_dev0_bundles_httpx2_as_a_base_dependency() -> None:
     source = Path(__file__).resolve().parents[1]
     project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert "httpx2>=2.0,<3.0" in project["dependencies"]
     assert hasattr(httpx2, "Client")
+    assert "orjson>=3.11.9,<4.0" in project["dependencies"]
+    assert orjson.loads(orjson.dumps({"ok": True})) == {"ok": True}
 
 
-def test_rc7_source_version_is_consistent() -> None:
+def test_rc8_dev0_source_version_is_consistent() -> None:
     source = Path(__file__).resolve().parents[1]
     project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert _version.PACKAGE_VERSION == project["version"]

@@ -8,7 +8,7 @@ built from instead of falling back to ``0+unknown``.
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-PACKAGE_VERSION = "4.0.0rc7"
+PACKAGE_VERSION = "4.0.0rc8.dev0"
 
 
 def runtime_version(module_file: str) -> str:

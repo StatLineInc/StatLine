@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from typing import ClassVar, cast
 
+import orjson
 from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.widgets import DataTable, Footer, Header, Input, RichLog, Static
 
-from statline.app.session import StatLineSession
+from statline.app.session import SessionRequestError, SessionResponseError, StatLineSession
 
 
 class StatLineOS(App[None]):
@@ -97,7 +97,7 @@ class StatLineOS(App[None]):
         status.update("Working · scoring / command in progress…")
         try:
             result = await self.session.execute(command)
-        except Exception as error:  # noqa: BLE001 - command failures must not crash TUI
+        except (OSError, UnicodeError, SessionRequestError, SessionResponseError) as error:
             self.query_one("#output", RichLog).write(f"Command failed: {error}")
             self._refresh_status()
             return
@@ -117,7 +117,7 @@ class StatLineOS(App[None]):
         untruncated command result is still available through normal CLI exports.
         """
         try:
-            payload: object = json.loads(text)
+            payload: object = orjson.loads(text)
         except (ValueError, TypeError):
             return False
         rows: object = (
@@ -149,7 +149,7 @@ class StatLineOS(App[None]):
     @staticmethod
     def _table_cell(value: object) -> str:
         if isinstance(value, (dict, list)):
-            return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+            return orjson.dumps(value).decode("utf-8")
         return str(value) if value is not None else ""
 
     def action_clear_output(self) -> None:

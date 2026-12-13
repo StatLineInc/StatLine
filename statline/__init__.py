@@ -28,8 +28,8 @@ from statline.public import (
     score_row,
 )
 
-# Temporary RC7 garbage collection policy.
-# Custom collection management is deferred to RC8.
+# Temporary RC8.dev0 garbage collection policy.
+# Custom collection management is outside this development patch.
 
 # Switch to 'false' to re-enable automatic garbage collection.
 _DISABLE_AUTOMATIC_GC = True

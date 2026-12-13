@@ -8,9 +8,18 @@ from contextlib import asynccontextmanager
 from time import perf_counter
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.utils import is_body_allowed_for_status_code
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+
 try:
     from fastapi import FastAPI
-    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.responses import HTMLResponse
 except ModuleNotFoundError as error:
     raise RuntimeError(
         "StatLine Gateway requires optional dependencies. Install with: "
@@ -20,6 +29,7 @@ except ModuleNotFoundError as error:
 from statline import __version__
 from statline.core.adapters import list_adapters
 from statline.gateway.http.errors import SlapiError, to_http_exception
+from statline.gateway.http.json_codec import ORJSONResponse
 from statline.gateway.http.portal import configure_portal_cors
 from statline.gateway.http.routes_api import api_router, public_router
 from statline.gateway.http.routes_auth import admin_router, auth_router, mod_router
@@ -57,25 +67,41 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-def _json_error_response(exception: Exception) -> JSONResponse:
+def _json_error_response(exception: Exception) -> ORJSONResponse:
     mapped = to_http_exception(exception)
     if isinstance(mapped, tuple):
         status, detail = mapped
     else:
         status = int(getattr(mapped, "status_code", 500))
         detail = getattr(mapped, "detail", "Internal Server Error")
-    return JSONResponse(status_code=status, content={"detail": detail})
+    return ORJSONResponse(status_code=status, content={"detail": detail})
 
 
-async def _gateway_error_handler(_request: object, exception: Exception) -> JSONResponse:
+async def _gateway_error_handler(_request: object, exception: Exception) -> ORJSONResponse:
     return _json_error_response(exception)
 
 
-async def _sqlite_error_handler(_request: object, _exception: Exception) -> JSONResponse:
-    return JSONResponse(
+async def _sqlite_error_handler(_request: object, _exception: Exception) -> ORJSONResponse:
+    return ORJSONResponse(
         status_code=503,
         content={"detail": "Gateway storage is temporarily unavailable"},
     )
+
+
+async def _http_error_handler(_request: Request, exception: StarletteHTTPException) -> Response:
+    if not is_body_allowed_for_status_code(exception.status_code):
+        return Response(status_code=exception.status_code, headers=exception.headers)
+    return ORJSONResponse(
+        status_code=exception.status_code,
+        content={"detail": exception.detail},
+        headers=exception.headers,
+    )
+
+
+async def _validation_error_handler(
+    _request: Request, exception: RequestValidationError
+) -> ORJSONResponse:
+    return ORJSONResponse(status_code=422, content={"detail": jsonable_encoder(exception.errors())})
 
 
 app = FastAPI(
@@ -88,6 +114,7 @@ app = FastAPI(
     openapi_url="/openapi.json",
     openapi_tags=_TAGS,
     lifespan=lifespan,
+    default_response_class=ORJSONResponse,
     swagger_ui_parameters={
         "defaultModelsExpandDepth": 1,
         "displayRequestDuration": True,
@@ -95,6 +122,8 @@ app = FastAPI(
         "tryItOutEnabled": True,
     },
     exception_handlers={
+        StarletteHTTPException: _http_error_handler,
+        RequestValidationError: _validation_error_handler,
         SlapiError: _gateway_error_handler,
         FileNotFoundError: _gateway_error_handler,
         KeyError: _gateway_error_handler,
@@ -104,6 +133,36 @@ app = FastAPI(
     },
 )
 
+# FastAPI registers its OpenAPI route independently of default_response_class.
+# Replace only its response encoder, retaining root_path handling and schema generation.
+for _route in app.routes:
+    if isinstance(_route, Route) and _route.path == app.openapi_url:
+        break
+else:
+    raise RuntimeError("OpenAPI route was not registered")
+
+
+async def _orjson_openapi(request: Request) -> ORJSONResponse:
+    # The framework endpoint prepares the schema, including root_path servers.
+    # Generate the schema directly to avoid a second serialization pass.
+    root_path = request.scope.get("root_path", "").rstrip("/")
+    if root_path and app.root_path_in_servers and not any(
+        server.get("url") == root_path for server in app.servers
+    ):
+        app.servers.insert(0, {"url": root_path})
+    return ORJSONResponse(app.openapi())
+
+
+# Keep the existing route order and name so Swagger/ReDoc links still resolve.
+app.router.routes[app.router.routes.index(_route)] = Route(
+    _route.path, _orjson_openapi, name=_route.name, include_in_schema=False
+)
+
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=512,
+    compresslevel=6,
+)
 
 @app.get("/rtfm", include_in_schema=False)
 def styled_reference() -> HTMLResponse:

@@ -13,14 +13,15 @@ from statline.gateway.http.app import app
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_rc7_keeps_python_garbage_collection_disabled() -> None:
-    # The import-time contract intentionally stays in rc7; custom GC belongs to rc8.
-    assert __version__.startswith("4.0.0rc7")
+def test_rc8_dev0_keeps_python_garbage_collection_disabled() -> None:
+    # The existing import-time GC contract is unchanged in this development build.
+    assert __version__.startswith("4.0.0rc8.dev0")
     assert not isenabled()
 
 
 def test_rtfm_serves_branded_live_openapi_reference() -> None:
-    with TestClient(app) as client:
+    client: TestClient = TestClient(app)
+    with client:
         response = client.get("/rtfm")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]

@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
 import math
 from dataclasses import replace
 from typing import Any, cast
 
+import orjson
 import pytest
 from fastapi.testclient import TestClient
 from statline import load_adapter, load_dataset, map_batch, score
@@ -264,13 +264,18 @@ def test_openapi_and_serialized_contract_are_coordinated(monkeypatch: pytest.Mon
         principal_dependency,
         lambda: Principal("test", "test", "", "", {"userbase"}),
     )
-    with TestClient(app) as client:
+
+    client: TestClient = TestClient(app)
+
+    with client:
         spec = client.get("/openapi.json").json()
+
         assert (
             spec["components"]["schemas"]["ScoreIn"]["properties"]["response_format"]["default"]
             == "legacy"
         )
         assert "source_index" in spec["components"]["schemas"]["ScoredResult"]["required"]
+
         response = client.post(
             "/v4/score",
             json={
@@ -280,10 +285,19 @@ def test_openapi_and_serialized_contract_are_coordinated(monkeypatch: pytest.Mon
                 "response_format": "compact",
             },
         )
+
         assert response.status_code == 200
-        assert "weights" in response.json()["shared"]
-        assert all("weights" not in row for row in response.json()["results"])
-        legacy = client.post("/v4/score", json={"adapter": "sample.players", "rows": []}).json()
+
+        payload = response.json()
+
+        assert "weights" in payload["shared"]
+        assert all("weights" not in row for row in payload["results"])
+
+        legacy = client.post(
+            "/v4/score",
+            json={"adapter": "sample.players", "rows": []},
+        ).json()
+
         assert "response_format" not in legacy and "shared" not in legacy
 
 
@@ -298,7 +312,7 @@ def test_json_encoding_savings_use_actual_responses() -> None:
     )
 
     def encode(value: object) -> bytes:
-        return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
+        return orjson.dumps(value)
 
     assert len(encode(compact)) < len(encode(legacy)) * 0.55
 
@@ -318,7 +332,7 @@ def portable_fixture(value: Any) -> Any:
 @pytest.mark.parametrize(
     "name,dataset,expected",
     [
-        # Deterministic RC7 synthetic dataset output; no historical customer records.
+        # Deterministic RC8.dev0 synthetic dataset output; no historical customer records.
         (
             "sample.players",
             "SAMPLE/sample_players.csv",
@@ -331,9 +345,7 @@ def portable_fixture(value: Any) -> Any:
         ),
     ],
 )
-def test_rc7_synthetic_full_output_is_stable(name: str, dataset: str, expected: str) -> None:
+def test_rc8_dev0_synthetic_full_output_is_stable(name: str, dataset: str, expected: str) -> None:
     results = score(name, load_dataset(dataset), mode="batch", weights="pri")
-    encoded = json.dumps(
-        portable_fixture(results), sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode()
+    encoded = orjson.dumps(portable_fixture(results), option=orjson.OPT_SORT_KEYS)
     assert hashlib.sha256(encoded).hexdigest() == expected

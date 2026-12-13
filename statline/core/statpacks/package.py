@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -13,6 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
+import orjson
 import yaml
 
 from statline.core.adapters.compile import compile_adapter
@@ -660,7 +660,7 @@ def write_statpack_report(pack: str | Path, output: str | Path) -> Path:
     """Write inspection metadata as JSON for tooling."""
     target = Path(output).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(inspect_statpack(pack), indent=2) + "\n", encoding="utf-8")
+    target.write_text(orjson.dumps(inspect_statpack(pack), option=orjson.OPT_INDENT_2).decode("utf-8") + "\n", encoding="utf-8")
     return target
 
 
