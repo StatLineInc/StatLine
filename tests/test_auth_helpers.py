@@ -18,7 +18,7 @@ def test_base64_hash_and_canonical_json_helpers() -> None:
     assert "=" not in encoded
     assert service._b64u_decode(encoded) == raw
     assert service._sha256_hex("hello") == service._sha256_hex(b"hello")
-    assert service._json_canon({"b": 2, "a": 1}) == b'{"a":1,"b":2}'
+    assert service.json_canon({"b": 2, "a": 1}) == b'{"a":1,"b":2}'
 
 
 def test_generate_load_and_sign_device_keypair() -> None:
@@ -109,7 +109,7 @@ def test_regtoken_validation_rejects_bad_forms(monkeypatch: pytest.MonkeyPatch) 
         "exp": None,
         "kid": "kid",
     }
-    raw = service._b64u_encode(service._json_canon(payload))
+    raw = service._b64u_encode(service.json_canon(payload))
     bad_signature = service._b64u_encode(b"0" * 64)
     with pytest.raises(HTTPException) as invalid_signature:
         service.verify_regtoken(f"reg_{raw}.{bad_signature}")

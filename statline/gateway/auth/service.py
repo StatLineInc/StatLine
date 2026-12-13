@@ -159,17 +159,17 @@ def _sha256_hex(raw: str | bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _json_canon(obj: Any) -> bytes:
+def json_canon(obj: Any) -> bytes:
     # Canonical JSON for signing/verifying
     encoded = orjson.dumps(obj, option=orjson.OPT_SORT_KEYS)
     if encoded.isascii() and b"\x7f" not in encoded:
         return encoded
+
     # The v1 token format signs ASCII-escaped JSON, including surrogate pairs.
     def escape_character(char: str) -> str:
         units = char.encode("utf-16-be")
         return "".join(
-            f"\\u{int.from_bytes(units[i:i + 2], 'big'):04x}"
-            for i in range(0, len(units), 2)
+            f"\\u{int.from_bytes(units[i : i + 2], 'big'):04x}" for i in range(0, len(units), 2)
         )
 
     return "".join(
@@ -478,10 +478,10 @@ def admin_mint_regtoken(
         raise RuntimeError("Cannot mint reg tokens: DEVKEY private key not available")
 
     payload = _reg_payload(org=org, scopes=scopes or ["userbase"], ttl_days=ttl_days)
-    msg = b"statline-regtoken-v1\n" + _json_canon(payload)
+    msg = b"statline-regtoken-v1\n" + json_canon(payload)
     sig = priv.sign(msg)
 
-    tok = "reg_" + _b64u_encode(_json_canon(payload)) + "." + _b64u_encode(sig)
+    tok = "reg_" + _b64u_encode(json_canon(payload)) + "." + _b64u_encode(sig)
     return tok
 
 
@@ -511,7 +511,7 @@ def verify_regtoken(token: str) -> dict[str, Any]:
         raise HTTPException(HTTP_403_FORBIDDEN, "reg token expired")
 
     pub = _load_dev_public()
-    msg = b"statline-regtoken-v1\n" + _json_canon(payload)
+    msg = b"statline-regtoken-v1\n" + json_canon(payload)
     try:
         pub.verify(sig, msg)
     except InvalidSignature:
@@ -1535,7 +1535,13 @@ def admin_approve_apikey_request(
                 approved_scopes_json=?
             WHERE request_id=?
             """,
-            (now, decided_by, decision_note, orjson.dumps(sorted(approved)).decode("utf-8"), request_id),
+            (
+                now,
+                decided_by,
+                decision_note,
+                orjson.dumps(sorted(approved)).decode("utf-8"),
+                request_id,
+            ),
         )
         conn.commit()
         return True

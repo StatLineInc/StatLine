@@ -146,8 +146,10 @@ async def _orjson_openapi(request: Request) -> ORJSONResponse:
     # The framework endpoint prepares the schema, including root_path servers.
     # Generate the schema directly to avoid a second serialization pass.
     root_path = request.scope.get("root_path", "").rstrip("/")
-    if root_path and app.root_path_in_servers and not any(
-        server.get("url") == root_path for server in app.servers
+    if (
+        root_path
+        and app.root_path_in_servers
+        and not any(server.get("url") == root_path for server in app.servers)
     ):
         app.servers.insert(0, {"url": root_path})
     return ORJSONResponse(app.openapi())
@@ -163,6 +165,7 @@ app.add_middleware(
     minimum_size=512,
     compresslevel=6,
 )
+
 
 @app.get("/rtfm", include_in_schema=False)
 def styled_reference() -> HTMLResponse:

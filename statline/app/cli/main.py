@@ -3678,9 +3678,7 @@ def _print_payload(data: Any, *, fmt: str = "json", pretty: bool = True) -> None
                 )
             )
         else:
-            typer.echo(
-                orjson.dumps(_normalize_for_display(data)).decode("utf-8")
-            )
+            typer.echo(orjson.dumps(_normalize_for_display(data)).decode("utf-8"))
     elif fmt_l == "jsonl":
         if isinstance(data, list):
             for row in data:  # pyright: ignore[reportUnknownVariableType]
@@ -3895,7 +3893,8 @@ def _wire_format_to_path(path: Path, data: Any, *, fmt: str, include_headers: bo
     fmt_l = (fmt or "json").lower()
     if fmt_l == "json":
         path.write_text(
-            orjson.dumps(_normalize_for_display(data), option=orjson.OPT_INDENT_2).decode("utf-8") + "\n",
+            orjson.dumps(_normalize_for_display(data), option=orjson.OPT_INDENT_2).decode("utf-8")
+            + "\n",
             encoding="utf-8",
         )
         return

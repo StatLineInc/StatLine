@@ -271,7 +271,9 @@ def main() -> int:
     processes: list[subprocess.Popen[bytes]] = []
     try:
         config.write_text(
-            "window.STATLINE_PUBLIC_CONFIG = " + orjson.dumps({"apiUrl": browser_api_url}).decode("utf-8") + ";\n",
+            "window.STATLINE_PUBLIC_CONFIG = "
+            + orjson.dumps({"apiUrl": browser_api_url}).decode("utf-8")
+            + ";\n",
             encoding="utf-8",
         )
         print(f"StatLine source: {source}", flush=True)
