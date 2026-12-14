@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import sqlite3
 from collections.abc import Iterator
 
@@ -115,6 +117,10 @@ def test_api_root_is_html_for_browsers_and_json_for_clients(portal_client: TestC
     assert browser.status_code == 200
     assert browser.headers["content-type"].startswith("text/html")
     assert "https://statline.dev" in browser.text
-    assert "<script" not in browser.text
+    # JSON-LD is inert metadata; the index must not contain executable scripts.
+    metadata = re.search(r'<script type="application/ld\+json">(.*?)</script>', browser.text)
+    assert metadata is not None
+    assert json.loads(metadata.group(1))["@type"] == "WebAPI"
+    assert "<script" not in browser.text.replace(metadata.group(0), "", 1)
     explicit = portal_client.get("/", headers={"Accept": "application/json"})
     assert explicit.json() == machine.json()
