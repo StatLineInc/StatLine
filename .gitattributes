@@ -1,0 +1,30 @@
+﻿# ─────────────────────────────────────────────────────────────────────────────
+# Line-ending normalization
+# ─────────────────────────────────────────────────────────────────────────────
+
+* text=auto eol=lf
+
+# Windows-native scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.gz binary
+*.pdf binary
+*.exe binary
+*.dll binary
+*.so binary
+*.whl binary
+*.sqlite binary
+*.db binary
