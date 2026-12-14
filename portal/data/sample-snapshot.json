@@ -1,12 +1,12 @@
 {
-  "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T12:47:59.142821+00:00",
-  "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
+  "engine_version": "4.0.0rc8.dev0",
+  "generated_at": "2026-12-13T03:41:28.985156+00:00",
+  "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4",
   "snapshots": [
     {
-      "engine_version": "4.0.0rc7",
-      "generated_at": "2026-12-12T12:47:59.142821+00:00",
-      "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
+      "engine_version": "4.0.0rc8.dev0",
+      "generated_at": "2026-12-13T03:41:28.985156+00:00",
+      "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4",
       "adapter": "sample.players",
       "adapter_version": "4.0.0",
       "dataset": "SAMPLE/sample_players.csv",
@@ -1776,38 +1776,38 @@
         },
         "weights": {
           "pri": {
-            "aefg": 0.28,
-            "vers": 0.09,
-            "spg_sig": 0.02,
-            "bpg_sig": 0.02,
             "gp": 0.025,
+            "aefg": 0.28,
+            "stocks": 0.05,
             "handle": 0.04,
+            "scoring_gravity": 0.14,
             "tov_eff": 0.12,
             "wl": 0.025,
-            "scoring_gravity": 0.14,
             "effloor": 0.05,
-            "stocks": 0.05,
-            "helios": 0.13,
+            "bpg_sig": 0.02,
+            "spg_sig": 0.02,
             "telem": 0.0,
             "two_way": 0.05,
-            "offball": 0.06
+            "vers": 0.09,
+            "offball": 0.06,
+            "helios": 0.13
           },
           "pri_alt": {
-            "aefg": 0.24,
-            "vers": 0.08,
-            "spg_sig": 0.02,
-            "bpg_sig": 0.03,
             "gp": 0.025,
+            "aefg": 0.24,
+            "stocks": 0.05,
             "handle": 0.07,
+            "scoring_gravity": 0.0,
             "tov_eff": 0.22,
             "wl": 0.025,
-            "scoring_gravity": 0.0,
             "effloor": 0.08,
-            "stocks": 0.05,
-            "helios": 0.09,
+            "bpg_sig": 0.03,
+            "spg_sig": 0.02,
             "telem": 0.0,
             "two_way": 0.07,
-            "offball": 0.05
+            "vers": 0.08,
+            "offball": 0.05,
+            "helios": 0.09
           }
         },
         "penalties": {},
@@ -88500,9 +88500,9 @@
       ]
     },
     {
-      "engine_version": "4.0.0rc7",
-      "generated_at": "2026-12-12T12:47:59.142821+00:00",
-      "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
+      "engine_version": "4.0.0rc8.dev0",
+      "generated_at": "2026-12-13T03:41:28.985156+00:00",
+      "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4",
       "adapter": "sample.teams",
       "adapter_version": "4.0.0",
       "dataset": "SAMPLE/sample_teams.csv",
@@ -89663,43 +89663,43 @@
         "weights": {
           "pri": {
             "defense": 0.14,
-            "offense": 0.14,
+            "telem": 0.0,
             "form": 0.08,
-            "net": 0.46,
             "wl": 0.18,
-            "telem": 0.0
+            "offense": 0.14,
+            "net": 0.46
           },
           "standings": {
             "defense": 0.04,
-            "offense": 0.04,
+            "telem": 0.0,
             "form": 0.06,
-            "net": 0.38,
             "wl": 0.48,
-            "telem": 0.0
+            "offense": 0.04,
+            "net": 0.38
           },
           "predictive": {
             "defense": 0.04,
-            "offense": 0.04,
+            "telem": 0.0,
             "form": 0.08,
-            "net": 0.57,
             "wl": 0.27,
-            "telem": 0.0
+            "offense": 0.04,
+            "net": 0.57
           },
           "offense": {
             "defense": 0.0,
-            "offense": 0.75,
+            "telem": 0.0,
             "form": 0.0,
-            "net": 0.15,
             "wl": 0.1,
-            "telem": 0.0
+            "offense": 0.75,
+            "net": 0.15
           },
           "defense": {
             "defense": 0.75,
-            "offense": 0.0,
+            "telem": 0.0,
             "form": 0.0,
-            "net": 0.1,
             "wl": 0.15,
-            "telem": 0.0
+            "offense": 0.0,
+            "net": 0.1
           }
         },
         "penalties": {},

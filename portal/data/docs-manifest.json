@@ -1,12 +1,12 @@
 {
-  "current": "4.0.0rc7",
-  "generated_at": "2026-12-12T12:47:59.142821+00:00",
+  "current": "4.0.0rc8.dev0",
+  "generated_at": "2026-12-13T03:41:28.985156+00:00",
   "versions": [
     {
-      "version": "4.0.0rc7",
+      "version": "4.0.0rc8.dev0",
       "channel": "prerelease",
       "href": "/docs",
-      "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4"
+      "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4"
     }
   ]
 }

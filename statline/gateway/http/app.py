@@ -28,6 +28,7 @@ except ModuleNotFoundError as error:
 
 from statline import __version__
 from statline.core.adapters import list_adapters
+from statline.gateway.http.discovery import router as discovery_router
 from statline.gateway.http.errors import SlapiError, to_http_exception
 from statline.gateway.http.json_codec import ORJSONResponse
 from statline.gateway.http.portal import configure_portal_cors
@@ -189,6 +190,7 @@ async def server_timing_middleware(
     return response
 
 
+app.include_router(discovery_router)
 app.include_router(public_router)
 app.include_router(api_router)
 app.include_router(auth_router)

@@ -1,3 +1,3 @@
 import { Docs } from "@/components/statline/docs";
-export const metadata = { title: "Api documentation" };
+export const metadata = { alternates: { canonical: "https://statline.dev/docs/api/" }, title: "Api documentation" };
 export default function Page() { return <Docs mode="api"/>; }

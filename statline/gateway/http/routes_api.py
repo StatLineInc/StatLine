@@ -15,6 +15,7 @@ from statline.core.relate.native import score_native_pairwise
 from statline.gateway.adapters.envelope import compact_results
 from statline.gateway.adapters.scoring import get_adapter, score_rows
 from statline.gateway.http.dependencies import SCOPE_USERBASE, require_scope
+from statline.gateway.http.discovery import api_metadata
 from statline.gateway.http.errors import BadRequest, NotFound
 from statline.gateway.http.json_codec import ORJSONRoute
 from statline.gateway.http.models import (
@@ -58,9 +59,9 @@ def root(request: Request, response: Response) -> Response | dict[str, Any]:
     response.headers["Vary"] = "Accept"
     if "text/html" in request.headers.get("accept", ""):
         return HTMLResponse(
-            "<!doctype html><html lang='en'><meta charset='utf-8'>"
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            "<title>StatLine API</title><body><h1>StatLine API</h1>"
+            f"<title>StatLine API</title>{api_metadata('/')}</head><body><h1>StatLine API</h1>"
             f"<p>v{__version__} · release candidate</p>"
             "<p>You are on the API service. Visit <a href='https://statline.dev'>the product portal</a>, "
             "<a href='/rtfm'>branded API docs</a>, <a href='/redoc'>ReDoc</a>, or <a href='/docs'>Swagger</a>.</p>"

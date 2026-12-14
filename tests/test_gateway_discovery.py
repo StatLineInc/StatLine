@@ -23,7 +23,8 @@ def test_gateway_discovery_resources() -> None:
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     urls = ET.fromstring(sitemap.content).findall("s:url/s:loc", ns)
     assert [url.text for url in urls] == [
-        "https://api.statline.dev/", "https://api.statline.dev/rtfm"
+        "https://api.statline.dev/",
+        "https://api.statline.dev/rtfm",
     ]
     assert llms.headers["content-type"].startswith("text/plain")
     assert "https://api.statline.dev/openapi.json" in llms.text

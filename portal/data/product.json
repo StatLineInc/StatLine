@@ -1,6 +1,6 @@
 {
-  "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T12:47:59.142821+00:00",
+  "engine_version": "4.0.0rc8.dev0",
+  "generated_at": "2026-12-13T03:41:28.985156+00:00",
   "release_channels": {
     "stable": {
       "line": "v3",
@@ -8,13 +8,13 @@
       "href": "https://github.com/StatLineInc/StatLine/tree/main"
     },
     "preview": {
-      "version": "4.0.0rc7",
+      "version": "4.0.0rc8.dev0",
       "branch": "next",
       "href": "https://github.com/StatLineInc/StatLine/tree/next"
     }
   },
-  "requires_python": ">=3.10,<3.15",
-  "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
+  "requires_python": ">=3.10,<3.16",
+  "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4",
   "release_highlights": [
     "The Gateway supports opt-in `response_format=\"compact\"`, moving equal context, weights and explanation configuration into `shared` without changing scored values. Legacy remains the default.",
     "Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for the synthetic sample models), including through raw and mapped filtering.",
@@ -126,7 +126,7 @@
       "generation": 1,
       "hits": 27,
       "misses": 1,
-      "last_rebuild_ms": 25.325,
+      "last_rebuild_ms": 19.52,
       "adapters": 4,
       "names": 13,
       "specs": 4,
@@ -309,7 +309,7 @@
   "source_documents": [
     {
       "path": "README.md",
-      "sha256": "ff345154a4d5fb3780176d09e2f20402b5c5c2059647ce71066f846571137ecf"
+      "sha256": "baf60d2fe79f4e7f65c039ea6551f5c1fa020ad3e262db06f45181588d20768f"
     },
     {
       "path": "statline/gateway/V4_API.md",
@@ -317,7 +317,7 @@
     },
     {
       "path": "ARCHITECTURE.md",
-      "sha256": "09a6b35bb38bcaede363ac8fabaf5db738b72f64814e6cff0081d7a9f107d3a8"
+      "sha256": "a04470d58eaa7f05614cf0293beae4902bdb288e4239bbb2113e70b1fb621346"
     }
   ]
 }

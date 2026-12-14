@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sitemapXml } from "../lib/sitemap.mjs";
 const portalRoot = fileURLToPath(new URL("..", import.meta.url));
 const [command, ...args] = process.argv.slice(2);
 if (!["generate", "dev", "build", "check-generated"].includes(command)) throw new Error("Use generate, dev, build, or check-generated.");
@@ -20,6 +21,11 @@ if (built.status === 0 && command === "build") {
     const directory = join(root, route.slice(0, -5));
     mkdirSync(directory, { recursive: true });
     copyFileSync(join(root, route), join(directory, "index.html"));
+  }
+  // Vinext static export may omit metadata routes; emit the same canonical sitemap.
+  writeFileSync(join(root, "sitemap.xml"), sitemapXml(), "utf8");
+  for (const resource of ["robots.txt", "sitemap.xml", "llms.txt", "favicon.ico"]) {
+    if (!existsSync(join(root, resource))) throw new Error("Missing discovery resource: " + resource);
   }
   // A partially prerendered site must never appear to be a successful build.
   const app = fileURLToPath(new URL("../app", import.meta.url));

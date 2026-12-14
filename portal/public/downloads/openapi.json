@@ -4,7 +4,7 @@
     "title": "StatLine API",
     "summary": "Adapter-driven dataset scoring",
     "description": "\nStatLine v4 exposes adapters, packaged datasets, and one scoring pipeline.\n\n## Two-step dataset scoring\n\n1. Read CSV data as JSON with `GET /v4/datasets/{dataset}`.\n2. Send the returned `rows` to `POST /v4/score` with an adapter.\n\nFor server-side convenience, `POST /v4/score` can also receive the packaged\n`dataset` path directly. The scorer accepts exactly one of `row`, `rows`, or\n`dataset`; raw mapping and PRI calculation are internal stages rather than\nseparate endpoints.\n",
-    "version": "4.0.0rc7"
+    "version": "4.0.0rc8.dev0"
   },
   "paths": {
     "/": {
@@ -3333,9 +3333,9 @@
     }
   ],
   "x-statline-snapshot": {
-    "source_release": "4.0.0rc7",
-    "generated_at": "2026-12-12T12:47:59.142821+00:00",
-    "source_sha256": "a16c6f41064f8a577b161190bf7bd67ac05310dc0a37d98980cd2f6116529ba4",
+    "source_release": "4.0.0rc8.dev0",
+    "generated_at": "2026-12-13T03:41:28.985156+00:00",
+    "source_sha256": "3f74893a48fee40bc9cd45051dffc9c1a1f0ec3933839fa0e2a63a38025847f4",
     "response_format": "compact opt-in; legacy default"
   }
 }
