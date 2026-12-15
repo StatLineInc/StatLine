@@ -186,9 +186,20 @@ class AdapterSummary(StrictModel):
     dataset: str | None = None
 
 
+class AdapterCache(StrictModel):
+    generation: int
+    hits: int
+    misses: int
+    last_rebuild_ms: float
+    adapters: int
+    names: int
+    specs: int
+    compiled: int
+
+
 class AdapterCatalog(StrictModel):
     adapters: list[AdapterSummary]
-    cache: dict[str, int]
+    cache: AdapterCache
 
 
 class AdapterOut(StrictModel):

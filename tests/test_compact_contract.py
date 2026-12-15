@@ -10,10 +10,10 @@ import math
 from dataclasses import replace
 from typing import Any, cast
 
-import orjson
 import pytest
 from fastapi.testclient import TestClient
 from statline import load_adapter, load_dataset, map_batch, score
+from statline.core import json_codec
 from statline.core.scoring import calculate_pri
 from statline.core.types.adapters import CompiledAdapter
 from statline.gateway.adapters.envelope import compact_results, expand_results
@@ -312,7 +312,7 @@ def test_json_encoding_savings_use_actual_responses() -> None:
     )
 
     def encode(value: object) -> bytes:
-        return orjson.dumps(value)
+        return json_codec.dumps(value)
 
     assert len(encode(compact)) < len(encode(legacy)) * 0.55
 
@@ -332,7 +332,7 @@ def portable_fixture(value: Any) -> Any:
 @pytest.mark.parametrize(
     "name,dataset,expected",
     [
-        # Deterministic RC8.dev0 synthetic dataset output; no historical customer records.
+        # Deterministic rc8 synthetic dataset output; no historical customer records.
         (
             "sample.players",
             "SAMPLE/sample_players.csv",
@@ -347,5 +347,5 @@ def portable_fixture(value: Any) -> Any:
 )
 def test_rc8_dev0_synthetic_full_output_is_stable(name: str, dataset: str, expected: str) -> None:
     results = score(name, load_dataset(dataset), mode="batch", weights="pri")
-    encoded = orjson.dumps(portable_fixture(results), option=orjson.OPT_SORT_KEYS)
+    encoded = json_codec.dumps(portable_fixture(results), sort_keys=True)
     assert hashlib.sha256(encoded).hexdigest() == expected

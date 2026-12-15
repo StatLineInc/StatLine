@@ -12,9 +12,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-import orjson
 import yaml
 
+from statline.core import json_codec
 from statline.core.adapters.compile import compile_adapter
 from statline.core.adapters.load import load_spec
 from statline.core.adapters.paths import adapter_schema_root, current_adapter_dir
@@ -661,7 +661,7 @@ def write_statpack_report(pack: str | Path, output: str | Path) -> Path:
     target = Path(output).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        orjson.dumps(inspect_statpack(pack), option=orjson.OPT_INDENT_2).decode("utf-8") + "\n",
+        json_codec.dumps(inspect_statpack(pack), indent=2).decode("utf-8") + "\n",
         encoding="utf-8",
     )
     return target

@@ -12,8 +12,7 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import cast
 
-import orjson
-
+from statline.core import json_codec
 from statline.core.tools.yaml_codec import safe_load
 
 
@@ -42,7 +41,7 @@ def _csv_rows(text: str) -> list[dict[str, object]]:
 
 
 def _json_rows(text: str) -> list[dict[str, object]]:
-    payload: object = orjson.loads(text)
+    payload: object = json_codec.loads(text)
     if not isinstance(payload, list):
         raise TypeError("Pairwise JSON must contain an array of row objects")
     items = cast(list[object], payload)

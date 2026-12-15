@@ -13,9 +13,9 @@ from statline.gateway.http.app import app
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_rc8_dev0_keeps_python_garbage_collection_disabled() -> None:
+def test_rc8_dev1_keeps_python_garbage_collection_disabled() -> None:
     # The existing import-time GC contract is unchanged in this development build.
-    assert __version__.startswith("4.0.0rc8.dev0")
+    assert __version__.startswith("4.0.0rc8")
     assert not isenabled()
 
 

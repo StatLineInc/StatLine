@@ -1,6 +1,6 @@
 # StatLine Terms of Service
 
-## Version 1.0 · Proposed for adoption with StatLine 4.0.0rc8.dev0
+## Version 1.0
 
 These Terms govern the official hosted services and commercial relationships of StatLine, Inc., an Indiana corporation ("Company," "we," "us"). They include hosted Gateway/API access, managed organization profiles, integration and implementation services, support and related paid services (Services), including supported SADE integrations. The [Acceptable Use Policy](aup.md) governs hosted access; the [Privacy Policy](privacypolicy.md) describes personal-information handling. Separate signed agreements govern their specific subject matter. The software license is a separate grant.
 

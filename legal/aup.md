@@ -1,6 +1,6 @@
 # StatLine Acceptable Use Policy
 
-## Version 1.0 · Proposed for adoption with StatLine 4.0.0rc8.dev0
+## Version 1.0
 
 This policy governs use of the official hosted Services, accounts, API, managed integrations and support operated by StatLine, Inc. (Company). It supplements the [Terms of Service](tos.md) and applies to access to those resources, not independent exercise of permissions under SIUL-O-1.0 or any other applicable software license. Independent forks, commercial use, authorized testing, sharing and deployment remain governed by the applicable license and law.
 

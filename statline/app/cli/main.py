@@ -31,7 +31,6 @@ from urllib.parse import urlencode
 
 # ── third-party ───────────────────────────────────────────────────────────────
 import click  # Typer is built on Click
-import orjson
 import typer
 from yaml import YAMLError
 
@@ -45,6 +44,7 @@ from statline.app.cli.types import (
     SLAPIResponseError,
     YamlLikeProtocol,
 )
+from statline.core import json_codec
 from statline.core.adapters import load_adapter
 from statline.core.adapters.match import resolve_scoring_target
 from statline.core.datasets import dataset_root, list_datasets
@@ -632,7 +632,7 @@ def _pretty_detail(detail: object) -> str:
 
     if _is_object_dict(d):
         try:
-            return orjson.dumps(d).decode("utf-8")
+            return json_codec.dumps(d).decode("utf-8")
         except (TypeError, ValueError):
             return str(detail)
 
@@ -732,9 +732,7 @@ def _normalize_for_display(obj: Any) -> Any:
 
 def _dump_json_clean(obj: Any) -> str:
     cleaned = _normalize_for_display(obj)
-    return orjson.dumps(
-        cleaned, default=str, option=orjson.OPT_INDENT_2 | orjson.OPT_SORT_KEYS
-    ).decode("utf-8")
+    return json_codec.dumps(cleaned, fallback=str, indent=2, sort_keys=True).decode("utf-8")
 
 
 def echo_clean(obj: Any, *, pager: bool = True) -> None:
@@ -807,7 +805,7 @@ def _raise_for_status(resp: Any) -> None:
     if code is None or (200 <= code < 300):
         return
     try:
-        detail = orjson.loads(resp.content)
+        detail = json_codec.loads(resp.content)
     except ValueError:
         detail = getattr(resp, "text", "")
 
@@ -846,7 +844,7 @@ def request_json(
     query = urlencode(params or {}, doseq=True) if params else ""
     target = f"{path}?{query}" if query else path
     url = f"{_slapi_url}{target}"
-    body = b"" if payload is None else orjson.dumps(payload)
+    body = b"" if payload is None else json_codec.dumps(payload)
     headers = _headers(verb, target, body, extra=extra_headers, auth=_auth_for_path(path))
     timeout = 300.0 if verb == "POST" else 60.0
 
@@ -876,7 +874,7 @@ def request_json(
     if verb == "DELETE" and not getattr(response, "content", b""):
         return {}
     try:
-        return orjson.loads(response.content)
+        return json_codec.loads(response.content)
     except ValueError:
         return {}
 
@@ -946,20 +944,19 @@ def _response_items(value: object, context: str) -> list[Any]:
     return value
 
 
-def _score_response_data(response: Any, *, one: bool, mapped: bool = False) -> Any:
-    if not isinstance(response, dict):
-        return response
-
-    typed_response = cast(dict[str, Any], response)
-    raw_values: object = typed_response.get("mapped" if mapped else "results", [])
-
-    if not _is_any_list(raw_values):
-        return {} if one else []
-
-    values: list[Any] = raw_values
-    shared = typed_response.get("shared")
-    if not mapped and isinstance(shared, Mapping):
-        values = [{**shared, **value} if isinstance(value, Mapping) else value for value in values]
+def score_response_data(response: Any, *, one: bool, mapped: bool = False) -> Any:
+    document = _response_object(response, "score response")
+    field = "mapped" if mapped else "results"
+    values = _response_items(document.get(field), f"score {field}")
+    if any(not isinstance(row, dict) for row in values):
+        raise SLAPIResponseError(f"score {field}: expected an array of objects")
+    count = document.get("mapped_count" if mapped else "scored_count")
+    if (count is not None and count != len(values)) or (one and len(values) > 1):
+        raise SLAPIResponseError(f"score {field}: inconsistent row count")
+    shared = document.get("shared")
+    if not mapped and shared is not None:
+        shared = _response_object(shared, "score shared")
+        values = [{**shared, **value} for value in values]
 
     if one:
         return values[0] if values else {}
@@ -1083,7 +1080,7 @@ def _post_v3(path_v3: str, payload: Any, *, params: dict[str, Any] | None = None
         if body.get("weights") is None and legacy_weights is not None:
             body["weights"] = legacy_weights
         response = request_json("POST", "/v4/score", body)
-        return _score_response_data(response, one=one, mapped=mapped)
+        return score_response_data(response, one=one, mapped=mapped)
 
     translated = _translate_v4_path(path_v3)
     if path_v3.startswith("/v3/mod/apikeys/") and path_v3.endswith("/access"):
@@ -1827,36 +1824,21 @@ def _local_fallback_score_batch(
     filters: dict[str, Any] | None,
     timing: StageTimes | None = None,
     output: dict[str, Any] | None = None,
+    *,
+    per_row: bool = False,
 ) -> Rows:
-    # Local core scoring currently doesn't take "filters" at the CLI layer;
-    # we pass through if calculator supports it via kwargs (best-effort).
     adp = load_adapter(adapter)
-    w = _resolve_local_weights(adp, weights_override)
-
-    try:
-        res = score_rows_from_raw(
-            rows,
-            adp,
-            weights_override=w,
-            context=context,
-            caps_override=caps_override,
-            timing=timing,
-            filters=filters,
-            output=output,
-        )
-    except TypeError:
-        # Older core versions: no filters kwarg
-        res = score_rows_from_raw(
-            rows,
-            adp,
-            weights_override=w,
-            context=context,
-            caps_override=caps_override,
-            timing=timing,
-            output=output,
-        )
-
-    return res
+    return score_rows_from_raw(
+        rows,
+        adp,
+        weights_override=_resolve_local_weights(adp, weights_override),
+        context=context,
+        caps_override=caps_override,
+        timing=timing,
+        filters=filters,
+        output=output,
+        per_row=per_row,
+    )
 
 
 def _local_fallback_score_row(
@@ -1879,7 +1861,7 @@ def _local_fallback_score_row(
         timing,
         output,
     )
-    return res[0] if res else {"pri": 99, "pri_raw": 1.0, "context_used": "local-fallback"}
+    return res[0] if res else {}
 
 
 def api_list_adapters() -> list[str]:
@@ -2098,17 +2080,21 @@ def api_pri_batch(
     caps = (caps_mode or "batch").strip().lower()
     caps = "clamps" if caps == "clamps" else "batch"
 
-    if not _online or _mode == "local":
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
+    def local_score() -> Rows:
         return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
+            adapter,
+            rows,
+            weights_override,
+            None,
+            None,
+            filters,
+            timing,
+            output,
+            per_row=caps == "clamps",
         )
+
+    if not _online or _mode == "local":
+        return local_score()
 
     payload = {
         "adapter": adapter,
@@ -2127,42 +2113,15 @@ def api_pri_batch(
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[pri-batch auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
+        return local_score()
     except ConnectionError as e:
         _log_note(BUG_NOTES, f"[pri-batch connect] {_slapi_url} :: {e}")
         _fallback_banner("SLAPI became unavailable for this request")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
+        return local_score()
     except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
         _log_note(BUG_NOTES, f"[pri-batch failed] {e!r}")
         _fallback_banner("SLAPI request failed")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
+        return local_score()
 
 
 # ── root options & helpers ────────────────────────────────────────────────────
@@ -3070,7 +3029,7 @@ def interactive(
         mk = api_adapter_metric_keys(adapter_key)
         typer.echo(f"metric_keys: {', '.join(mk) if mk else '(none)'}")
         if filters:
-            typer.echo(f"filters: {orjson.dumps(filters).decode('utf-8')}")
+            typer.echo(f"filters: {json_codec.dumps(filters).decode('utf-8')}")
         else:
             typer.echo("filters: (none / not declared by adapter)")
         return
@@ -3594,22 +3553,20 @@ def score(
 
     if fmt_lower in {"json", "jsonl"}:
         if fmt_lower == "jsonl":
-            lines = []
+            lines: list[str] = []
             for row in view:
                 payload = {k: row.get(k, None) for k in out_fields if k in row}
-                lines.append(orjson.dumps(payload).decode("utf-8"))  # pyright: ignore[reportUnknownMemberType]
-            _write_out_text("\n".join(lines) + ("\n" if lines else ""))  # pyright: ignore[reportUnknownArgumentType]
+                lines.append(json_codec.dumps(payload).decode("utf-8"))
+            _write_out_text("\n".join(lines) + ("\n" if lines else ""))
             _mark_timing_emitted(ctx)
             _emit_timing(stage_times)
             return
 
         payload_list = [{k: row.get(k, None) for k in out_fields if k in row} for row in view]
         if pretty:
-            _write_out_text(
-                orjson.dumps(payload_list, option=orjson.OPT_INDENT_2).decode("utf-8") + "\n"
-            )
+            _write_out_text(json_codec.dumps(payload_list, indent=2).decode("utf-8") + "\n")
         else:
-            _write_out_text(orjson.dumps(payload_list).decode("utf-8") + "\n")
+            _write_out_text(json_codec.dumps(payload_list).decode("utf-8") + "\n")
         _mark_timing_emitted(ctx)
         _emit_timing(stage_times)
         return
@@ -3672,19 +3629,15 @@ def _print_payload(data: Any, *, fmt: str = "json", pretty: bool = True) -> None
     fmt_l = (fmt or "json").lower()
     if fmt_l == "json":
         if pretty:
-            typer.echo(
-                orjson.dumps(_normalize_for_display(data), option=orjson.OPT_INDENT_2).decode(
-                    "utf-8"
-                )
-            )
+            typer.echo(json_codec.dumps(_normalize_for_display(data), indent=2).decode("utf-8"))
         else:
-            typer.echo(orjson.dumps(_normalize_for_display(data)).decode("utf-8"))
+            typer.echo(json_codec.dumps(_normalize_for_display(data)).decode("utf-8"))
     elif fmt_l == "jsonl":
         if isinstance(data, list):
             for row in data:  # pyright: ignore[reportUnknownVariableType]
-                typer.echo(orjson.dumps(_normalize_for_display(row)).decode("utf-8"))
+                typer.echo(json_codec.dumps(_normalize_for_display(row)).decode("utf-8"))
         else:
-            typer.echo(orjson.dumps(_normalize_for_display(data)).decode("utf-8"))
+            typer.echo(json_codec.dumps(_normalize_for_display(data)).decode("utf-8"))
     else:
         echo_clean_auto(data)
 
@@ -3694,7 +3647,7 @@ def _read_jsonish_arg(value: str | None, *, default: Any = None, name: str = "va
         return default
     s = value.strip()
     try:
-        return orjson.loads(s)
+        return json_codec.loads(s)
     except ValueError:
         try:
             return _yaml_load_text(s)
@@ -3893,15 +3846,18 @@ def _wire_format_to_path(path: Path, data: Any, *, fmt: str, include_headers: bo
     fmt_l = (fmt or "json").lower()
     if fmt_l == "json":
         path.write_text(
-            orjson.dumps(_normalize_for_display(data), option=orjson.OPT_INDENT_2).decode("utf-8")
-            + "\n",
+            json_codec.dumps(_normalize_for_display(data), indent=2).decode("utf-8") + "\n",
             encoding="utf-8",
         )
         return
     if fmt_l == "jsonl":
-        rows = data if isinstance(data, list) else [data]  # pyright: ignore[reportUnknownVariableType]
+        jsonl_rows = cast(list[object], data) if isinstance(data, list) else [data]
+
         path.write_text(
-            "".join(orjson.dumps(_normalize_for_display(r)).decode("utf-8") + "\n" for r in rows),  # pyright: ignore[reportUnknownVariableType]
+            "".join(
+                json_codec.dumps(_normalize_for_display(row)).decode("utf-8") + "\n"
+                for row in jsonl_rows
+            ),
             encoding="utf-8",
         )
         return
@@ -3953,14 +3909,14 @@ def adapter_cache_info_cmd() -> None:
     # Cache counters are numeric, not timestamps; bypass the generic CLI's
     # legacy datetime guesser (which interprets `hits` as matching `ts`).
     typer.echo(
-        orjson.dumps(
+        json_codec.dumps(
             {
                 "adapters": adapter_cache_info(),
                 "formula": {
                     "compiled_expressions": str(engine.compile.cache_info()),
                 },
             },
-            option=orjson.OPT_INDENT_2,
+            indent=2,
         ).decode("utf-8")
     )
 
@@ -4791,7 +4747,7 @@ def statpack_inspect_cmd(
     ensure_banner()
     from statline.core.statpacks import inspect_statpack
 
-    typer.echo(orjson.dumps(inspect_statpack(pack), option=orjson.OPT_INDENT_2).decode("utf-8"))
+    typer.echo(json_codec.dumps(inspect_statpack(pack), indent=2).decode("utf-8"))
 
 
 @statpack_app.command("deploy")

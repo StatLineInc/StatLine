@@ -1,10 +1,10 @@
 """Regression tests for public Gateway search metadata."""
 
-import json
 import re
 from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
+from statline.core import json_codec
 from statline.gateway.http.app import app
 
 
@@ -44,7 +44,7 @@ def test_gateway_html_metadata_preserves_json_index() -> None:
             assert f'href="https://api.statline.dev{path}"' in response.text
             match = re.search(r'<script type="application/ld\+json">(.*?)</script>', response.text)
             assert match is not None
-            schema = json.loads(match.group(1))
+            schema = json_codec.loads(match.group(1))
             assert schema["@type"] == "WebAPI"
             assert schema["provider"]["name"] == "StatLine, Inc."
             assert schema["provider"]["@id"] == "https://statline.dev/#corporation"

@@ -50,6 +50,7 @@ ROOT_FILES = {
     "launch.sh",
     "launch.ps1",
     "RC8_DEV0_CHANGES.md",
+    "RC8_DEV1_CHANGES.md",
 }
 BUILD_DIRECTORIES = {
     "dist",

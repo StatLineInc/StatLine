@@ -40,22 +40,22 @@ from statline.gateway.http.dependencies import (
     DeviceRowDep,
     require_scope,
 )
-from statline.gateway.http.json_codec import ORJSONRoute
+from statline.gateway.http.json_codec import CoreJSONRoute
 from statline.gateway.http.models import (
     ApiKeyRequestDecisionIn,
     ApiKeyRequestIn,
     EnrollIn,
 )
 
-auth_router = APIRouter(route_class=ORJSONRoute, prefix="/v4/auth", tags=["authentication"])
+auth_router = APIRouter(route_class=CoreJSONRoute, prefix="/v4/auth", tags=["authentication"])
 mod_router = APIRouter(
-    route_class=ORJSONRoute,
+    route_class=CoreJSONRoute,
     prefix="/v4/moderation",
     tags=["moderation"],
     dependencies=[Depends(require_scope(SCOPE_MODERATION))],
 )
 admin_router = APIRouter(
-    route_class=ORJSONRoute,
+    route_class=CoreJSONRoute,
     prefix="/v4/admin",
     tags=["administration"],
     dependencies=[Depends(require_scope(SCOPE_ADMIN))],

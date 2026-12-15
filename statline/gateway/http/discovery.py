@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from typing import cast
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+
+from statline.core import json_codec
 
 CANONICAL_ORIGIN = "https://api.statline.dev"
 router = APIRouter(include_in_schema=False)
@@ -65,7 +66,7 @@ def api_metadata(path: str) -> str:
             "name": "StatLine, Inc.",
         },
     }
-    data = json.dumps(schema, ensure_ascii=True).replace("<", "\\u003c")
+    data = json_codec.dumps(schema, ensure_ascii=True).decode("utf-8").replace("<", "\\u003c")
     return (
         f'<link rel="canonical" href="{CANONICAL_ORIGIN}{path}">'
         '<link rel="icon" type="image/png" href="https://statline.dev/favicon.png">'

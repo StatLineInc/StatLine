@@ -9,23 +9,27 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from types import MappingProxyType
 from typing import SupportsFloat, SupportsIndex, TypeAlias, cast
 
-from statline.core.adapters.hooks import get as get_hooks
-from statline.core.formula import StatLineFormulaEngine, get_formula_engine
-from statline.core.formula._compat import (
-    _DATASET_AGGREGATES_KEY,
-    _DATASET_FUNCTIONS,
-    _DATASET_OPERATIONS,
-    DatasetRequirement,
-    _finite,
-    _num,
-    _safe_div,
-)
+from statline.core.adapters.hooks import get_registered as get_hooks
+from statline.core.formula import FormulaError, get_formula_engine
+from statline.core.formula._lowering import assign as _assign
+from statline.core.formula._lowering import call as _call
+from statline.core.formula._lowering import function as _function
+from statline.core.formula._lowering import name as _name
+from statline.core.formula._lowering import subscript as _subscript
+from statline.core.formula.dataset import DATASET_AGGREGATES_KEY as _DATASET_AGGREGATES_KEY
+from statline.core.formula.dataset import DATASET_FUNCTIONS as _DATASET_FUNCTIONS
+from statline.core.formula.dataset import DATASET_OPERATIONS as _DATASET_OPERATIONS
+from statline.core.formula.dataset import DatasetRequirement
+from statline.core.numeric import finite as _finite
+from statline.core.numeric import num as _num
+from statline.core.numeric import safe_div as _safe_div
 from statline.core.types.adapters import (
     AdapterSpec,
     CompiledAdapter,
     CompiledEfficiency,
     CompiledMetric,
     EffSpec,
+    MappingProgram,
     MetricEvaluator,
     MetricSpec,
     SourceSpec,
@@ -100,7 +104,7 @@ def build_dataset_context(
                     and (not isinstance(raw_value, str) or raw_value.strip())
                 ):
                     required_counts[key] += 1
-                if operations - {"count"}:
+                if key in required_numeric:
                     number = _numeric_or_none(raw_value)
                     if number is not None:
                         required_numeric[key].append(number)
@@ -167,12 +171,28 @@ def _sanitize_row(raw: Mapping[str, object]) -> dict[str, object]:
 
 
 def _compile_numeric_expression(expr: str) -> Callable[[Mapping[str, object], float], float]:
-    """Reject syntax errors before they become silent zero compatibility scores."""
+    """Preserve the numeric adapter entrypoint using the canonical strict compiler."""
     try:
-        ast.parse(expr, mode="eval")
-    except (SyntaxError, ValueError) as error:
-        raise ValueError(f"Invalid adapter expression: {error}") from error
-    return StatLineFormulaEngine.compile_compat(expr)
+        evaluator = get_formula_engine().compile(expr)
+    except FormulaError as error:
+        raise FormulaError(f"Invalid adapter expression: {error}") from error
+    # x is an explicit adapter input, not an implicit fallback for unknown names.
+    uses_x = any(
+        isinstance(node, ast.Name) and node.id == "x"
+        for node in ast.walk(ast.parse(expr, mode="eval"))
+    )
+
+    def evaluate(context: Mapping[str, object], x: float) -> float:
+        if uses_x:
+            context = {**context, "x": x}
+        result = evaluator(context)
+        if type(result) is float:
+            return result
+        if isinstance(result, bool) or not isinstance(result, (int, float)):
+            raise FormulaError(f"Expected a number; got {type(result).__name__}")
+        return float(result)
+
+    return evaluate
 
 
 def _compile_source(source: SourceSpec) -> MetricEvaluator:
@@ -191,7 +211,7 @@ def _compile_source(source: SourceSpec) -> MetricEvaluator:
         if not expression:
             raise ValueError("Expression source requires a non-empty expr.")
         evaluator = _compile_numeric_expression(expression)
-        return lambda context: _finite(evaluator(context, cast(float, context.get("x", 0.0))))
+        return lambda context: evaluator(context, cast(float, context.get("x", 0.0)))
     raise ValueError(f"Unsupported source kind: {source.kind}")
 
 
@@ -205,7 +225,7 @@ def _compile_transform(spec: TransformSpec | None) -> _TransformEvaluator:
         if not expression:
             raise ValueError("Expression transform requires a non-empty expr.")
         evaluator = _compile_numeric_expression(expression)
-        return lambda value, context: _finite(evaluator(context, value))
+        return lambda value, context: evaluator(context, value)
     if spec.kind == "affine":
         scale = _num(params.get("scale", params.get("a", 1.0)))
         offset = _num(params.get("offset", params.get("b", 0.0)))
@@ -255,7 +275,15 @@ def _compile_transform(spec: TransformSpec | None) -> _TransformEvaluator:
 def _compile_metric(metric: MetricSpec) -> CompiledMetric:
     if metric.source is None:
         raise ValueError(f"Metric '{metric.key}' is missing its source.")
+
     source = _compile_source(metric.source)
+
+    if metric.transform is None:
+        return CompiledMetric(
+            metric.key,
+            lambda context: _finite(source(context)),
+        )
+
     transform = _compile_transform(metric.transform)
 
     def evaluate(context: Mapping[str, object]) -> float:
@@ -272,11 +300,14 @@ def _compile_efficiency(efficiency: EffSpec) -> CompiledEfficiency:
     if not math.isfinite(minimum) or minimum <= 0:
         raise ValueError(f"Efficiency '{efficiency.key}' requires min_den > 0.")
 
+    threshold = max(1e-12, minimum)
+    fallback_denominator = max(1.0, minimum)
+
     def evaluate(context: Mapping[str, object]) -> float:
         x = cast(float, context.get("x", 0.0))
         numerator = make(context, x)
         attempted = attempt(context, x)
-        denominator = attempted if attempted >= max(1e-12, minimum) else max(1.0, minimum)
+        denominator = attempted if attempted >= threshold else fallback_denominator
         return _finite(transform(_safe_div(numerator, denominator), context))
 
     return CompiledEfficiency(efficiency.key, evaluate)
@@ -337,6 +368,255 @@ def _dataset_requirements(
     return tuple(sorted(requirements))
 
 
+def _mapping_number(result: object) -> float:
+    """Apply the same numeric result contract as compile_expr."""
+    if isinstance(result, bool) or not isinstance(result, (int, float)):
+        raise FormulaError(f"Expected a number; got {type(result).__name__}")
+    return float(result)
+
+
+def _compile_mapping_program(
+    metrics: Sequence[MetricSpec],
+    efficiency: Sequence[EffSpec],
+    metric_plan: tuple[CompiledMetric, ...],
+    efficiency_plan: tuple[CompiledEfficiency, ...],
+) -> MappingProgram:
+    """Fuse ordered adapter stages using the canonical strict AST lowerer.
+
+    The execution context is owned by the mapper. Expressions needing an x
+    overlay retain the existing evaluator. Memo slots are local to each stage.
+    """
+    engine = get_formula_engine()
+    compiler = engine._new_compiler()  # pyright: ignore[reportPrivateUsage]
+    compiler._owns_context = True  # pyright: ignore[reportPrivateUsage]
+    compiler.namespace.update(
+        {
+            "_finite": _finite,
+            "_safe_div": _safe_div,
+            "_mapping_number": _mapping_number,
+        }
+    )
+    body: list[ast.stmt] = [_assign("_result", ast.Dict([], []))]
+
+    def get_context(key: str) -> ast.expr:
+        return ast.Call(
+            ast.Attribute(_name("_ctx"), "get", ast.Load()),
+            [ast.Constant(key), ast.Constant(0.0)],
+            [],
+        )
+
+    def expression(expr: str, x: ast.expr, target: str) -> None:
+        # Every formula is independently validated with the existing limits.
+        node = engine._validated(expr)  # pyright: ignore[reportPrivateUsage]
+        compiler.repeats.clear()
+        compiler.slots.clear()
+        compiler.uses_dataset = False
+        compiler.count_repeats(node)
+        compiler.dependencies(node)
+        uses_x = any(isinstance(part, ast.Name) and part.id == "x" for part in ast.walk(node))
+        if uses_x:
+            helper = compiler.helper(("mapping_expr", expr), _compile_numeric_expression(expr))
+            body.append(_assign(target, _call(helper, _name("_ctx"), x)))
+            return
+
+        # The fused path accepts only plain numeric contexts (and the opaque
+        # aggregate table). Dataset-dependent expressions were never cached.
+        compiler.local_memo = not compiler.uses_dataset
+        lowered = compiler.lower(node, allow_memo=compiler.local_memo)
+        body.extend(
+            _assign(f"_local_memo{slot}", _name("_missing")) for slot in range(len(compiler.slots))
+        )
+        value = lowered if compiler.scalar(node) else _call("_checked", lowered)
+        body.append(
+            ast.Try(
+                body=[_assign(target, value)],
+                handlers=[
+                    ast.ExceptHandler(
+                        type=_name("_formula_error"),
+                        name=None,
+                        body=[ast.Raise(exc=None, cause=None)],
+                    ),
+                    ast.ExceptHandler(
+                        type=_name("_errors"),
+                        name="_error",
+                        body=[ast.Expr(_call("_raise_math", _name("_error")))],
+                    ),
+                ],
+                orelse=[],
+                finalbody=[],
+            )
+        )
+        # Keep numeric-result coercion outside the formula exception boundary.
+        body.append(
+            ast.If(
+                test=ast.Compare(
+                    _call("_type", _name(target)), [ast.IsNot()], [_name("_float_type")]
+                ),
+                body=[_assign(target, _call("_mapping_number", _name(target)))],
+                orelse=[],
+            )
+        )
+
+    def transform(spec: TransformSpec | None) -> None:
+        if spec is None:
+            return
+        if spec.kind == "expr":
+            expression(str(spec.params.get("expr", "")).strip(), _name("_value"), "_value")
+        else:
+            # Reuse the canonical transform implementation and parameter rules.
+            helper = compiler.helper(("mapping_transform", len(body)), _compile_transform(spec))
+            body.append(_assign("_value", _call(helper, _name("_value"), _name("_ctx"))))
+
+    def store(key: str) -> None:
+        body.extend(
+            [
+                _assign("_value", _call("_finite", _name("_value"))),
+                ast.Assign([_subscript(_name("_result"), key, store=True)], _name("_value")),
+                ast.Assign([_subscript(_name("_ctx"), key, store=True)], _name("_value")),
+            ]
+        )
+
+    for metric in metrics:
+        source = metric.source
+        if source is None:
+            raise ValueError(f"Metric '{metric.key}' is missing its source.")
+        if source.kind == "field":
+            body.append(_assign("_value", get_context((source.field or "").strip())))
+        elif source.kind == "const":
+            body.append(_assign("_value", ast.Constant(_num(source.const))))
+        else:
+            body.append(_assign("_x", get_context("x")))
+            expression((source.expr or "").strip(), _name("_x"), "_value")
+        transform(metric.transform)
+        store(metric.key)
+
+    for item in efficiency:
+        minimum = float(item.min_den)
+        threshold = max(1e-12, minimum)
+        fallback = max(1.0, minimum)
+        body.append(_assign("_x", get_context("x")))
+        expression(item.make, _name("_x"), "_numerator")
+        expression(item.attempt, _name("_x"), "_attempted")
+        denominator = ast.IfExp(
+            ast.Compare(_name("_attempted"), [ast.GtE()], [ast.Constant(threshold)]),
+            _name("_attempted"),
+            ast.Constant(fallback),
+        )
+        body.append(_assign("_value", _call("_safe_div", _name("_numerator"), denominator)))
+        transform(item.transform)
+        store(item.key)
+
+    body.append(ast.Return(_name("_result")))
+    args = ast.arguments(
+        posonlyargs=[],
+        args=[ast.arg(arg="_ctx")],
+        kwonlyargs=[],
+        kw_defaults=[],
+        defaults=[],
+    )
+    module = ast.Module(body=[_function("_run_mapping", args, body)], type_ignores=[])
+    # Only compiler-owned AST and validated formula nodes enter this module.
+    exec(  # noqa: S102  # nosec B102 - validated compiler-owned AST
+        compile(ast.fix_missing_locations(module), "<statline-mapping-plan>", "exec"),
+        compiler.namespace,
+    )
+    run = cast(
+        Callable[[dict[str, object]], dict[str, float]],
+        compiler.namespace.pop("_run_mapping"),
+    )
+    return MappingProgram(metric_plan, efficiency_plan, run)
+
+
+def _execute_mapping(
+    adapter: CompiledAdapter,
+    context: dict[str, object],
+    dataset_context: Mapping[str, object] | None,
+    *,
+    fused: bool = False,
+) -> dict[str, float]:
+    """Execute the canonical metric and efficiency plans."""
+    if dataset_context:
+        context.update(dataset_context)
+
+    program = adapter.mapping_program
+    if (
+        fused
+        and program is not None
+        and program.metrics is adapter.metric_plan
+        and program.efficiency is adapter.efficiency_plan
+        and all(
+            type(key) is str and (key == _DATASET_AGGREGATES_KEY or type(value) is float)
+            for key, value in context.items()
+        )
+    ):
+        return program.run(context)
+
+    output: dict[str, float] = {}
+
+    for metric in adapter.metric_plan:
+        value = metric.evaluate(context)
+        output[metric.key] = value
+        context[metric.key] = value
+
+    for efficiency in adapter.efficiency_plan:
+        value = efficiency.evaluate(context)
+        output[efficiency.key] = value
+        context[efficiency.key] = value
+
+    return output
+
+
+def try_map_plain_raw(
+    adapter: CompiledAdapter,
+    raw: Mapping[str, object],
+    *,
+    dataset_context: Mapping[str, object] | None = None,
+) -> dict[str, float] | None:
+    """Map native scalar inputs without intermediate normalization copies.
+
+    Return None when the input requires the general mapping boundary.
+    """
+    if type(raw) is not dict or get_hooks(adapter.metadata.id) is not None:
+        return None
+
+    plain = cast(dict[object, object], raw)
+    context: dict[str, object] = {}
+
+    for key, value in plain.items():
+        if type(key) is not str:
+            return None
+
+        if type(value) is float:
+            context[key] = value if math.isfinite(value) else 0.0
+
+        elif type(value) is int:
+            try:
+                context[key] = float(value)
+            except OverflowError:
+                context[key] = 0.0
+
+        elif type(value) is str:
+            stripped = value.strip().replace(",", ".")
+
+            try:
+                number = float(stripped) if stripped else 0.0
+            except ValueError:
+                number = 0.0
+
+            context[key] = number if math.isfinite(number) else 0.0
+
+        elif value is None or value is False:
+            context[key] = 0.0
+
+        elif value is True:
+            context[key] = 1.0
+
+        else:
+            return None
+
+    return _execute_mapping(adapter, context, dataset_context, fused=True)
+
+
 def map_raw(
     adapter: CompiledAdapter,
     raw: Mapping[str, object],
@@ -345,30 +625,34 @@ def map_raw(
 ) -> dict[str, float]:
     """Map one raw row through an adapter's precompiled execution plan."""
     hooks = get_hooks(adapter.metadata.id)
+
     raw_row = dict(raw)
-    pre = getattr(hooks, "pre_map", None)
-    row = (
-        cast(Callable[[dict[str, object]], Mapping[str, object]], pre)(raw_row)
-        if callable(pre)
-        else raw_row
+    row: Mapping[str, object] = raw_row
+
+    if hooks is not None:
+        pre = getattr(hooks, "pre_map", None)
+
+        if callable(pre):
+            row = cast(
+                Callable[[dict[str, object]], Mapping[str, object]],
+                pre,
+            )(raw_row)
+
+    output = _execute_mapping(
+        adapter,
+        _sanitize_row(row),
+        dataset_context,
     )
-    context = _sanitize_row(row)
-    if dataset_context:
-        context.update(dataset_context)
-    output: dict[str, float] = {}
 
-    for metric in adapter.metric_plan:
-        value = metric.evaluate(context)
-        output[metric.key] = value
-        context[metric.key] = value
-    for efficiency in adapter.efficiency_plan:
-        value = efficiency.evaluate(context)
-        output[efficiency.key] = value
-        context[efficiency.key] = value
+    if hooks is not None:
+        post = getattr(hooks, "post_map", None)
 
-    post = getattr(hooks, "post_map", None)
-    if callable(post):
-        return cast(Callable[[dict[str, float]], dict[str, float]], post)(output)
+        if callable(post):
+            return cast(
+                Callable[[dict[str, float]], dict[str, float]],
+                post,
+            )(output)
+
     return output
 
 
@@ -382,8 +666,7 @@ def compile_adapter(spec: AdapterSpec) -> CompiledAdapter:
     if duplicate is not None:
         raise ValueError(f"Duplicate adapter output key '{duplicate}'.")
 
-    # Validate the strict formula language at adapter compilation, not after
-    # the first race has started. Legacy expressions keep their old semantics.
+    # Validate the canonical formula language during adapter compilation.
     if spec.pairwise:
         strict_engine = get_formula_engine()
         for model_name, pairwise in spec.pairwise.items():
@@ -399,6 +682,9 @@ def compile_adapter(spec: AdapterSpec) -> CompiledAdapter:
 
     metrics = tuple(spec.metrics)
     efficiency = tuple(spec.efficiency)
+    metric_plan = tuple(_compile_metric(metric) for metric in metrics)
+    efficiency_plan = tuple(_compile_efficiency(item) for item in efficiency)
+    mapping_program = _compile_mapping_program(metrics, efficiency, metric_plan, efficiency_plan)
     return CompiledAdapter(
         metadata=spec.metadata,
         dimensions=MappingProxyType(dict(spec.dimensions)),
@@ -410,13 +696,14 @@ def compile_adapter(spec: AdapterSpec) -> CompiledAdapter:
         weights=_freeze_nested(spec.weights),
         penalties=_freeze_nested(spec.penalties),
         efficiency=efficiency,
-        metric_plan=tuple(_compile_metric(metric) for metric in metrics),
-        efficiency_plan=tuple(_compile_efficiency(item) for item in efficiency),
+        metric_plan=metric_plan,
+        efficiency_plan=efficiency_plan,
+        mapping_program=mapping_program,
         dataset_requirements=_dataset_requirements(metrics, efficiency),
         pairwise=MappingProxyType(dict(spec.pairwise)),
         native_pairwise=spec.native_pairwise,
     )
 
 
-compile_expr = StatLineFormulaEngine.compile_compat
+compile_expr = _compile_numeric_expression
 __all__ = ["build_dataset_context", "compile_adapter", "compile_expr", "map_raw"]

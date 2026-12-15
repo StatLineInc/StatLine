@@ -6,8 +6,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
-import orjson
-
+from statline.core import json_codec
 from statline.core.adapters.compile import compile_adapter
 from statline.core.adapters.load import load_spec
 from statline.core.relate import load_pairwise_rows, score_pairwise
@@ -50,7 +49,7 @@ def main() -> None:
             selected_ids=args.select,
             include_pairs=args.explain_pairs,
         )
-        serialized = orjson.dumps(results, option=orjson.OPT_INDENT_2).decode("utf-8") + "\n"
+        serialized = json_codec.dumps(results, indent=2).decode("utf-8") + "\n"
         if args.out:
             args.out.write_text(serialized, encoding="utf-8")
         else:

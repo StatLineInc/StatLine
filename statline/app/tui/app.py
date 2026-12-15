@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import ClassVar, cast
 
-import orjson
 from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import BindingType
@@ -12,6 +11,7 @@ from textual.containers import Vertical
 from textual.widgets import DataTable, Footer, Header, Input, RichLog, Static
 
 from statline.app.session import SessionRequestError, SessionResponseError, StatLineSession
+from statline.core import json_codec
 
 
 class StatLineOS(App[None]):
@@ -117,7 +117,7 @@ class StatLineOS(App[None]):
         untruncated command result is still available through normal CLI exports.
         """
         try:
-            payload: object = orjson.loads(text)
+            payload: object = json_codec.loads(text)
         except (ValueError, TypeError):
             return False
         rows: object = (
@@ -149,7 +149,9 @@ class StatLineOS(App[None]):
     @staticmethod
     def _table_cell(value: object) -> str:
         if isinstance(value, (dict, list)):
-            return orjson.dumps(value).decode("utf-8")
+            container = cast(dict[object, object] | list[object], value)
+            return json_codec.dumps(container).decode("utf-8")
+
         return str(value) if value is not None else ""
 
     def action_clear_output(self) -> None:

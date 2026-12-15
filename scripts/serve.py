@@ -15,7 +15,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-import orjson
+from statline.core import json_codec
 
 
 def available_port(value: str) -> int:
@@ -116,7 +116,7 @@ def verify_browser_api(url: str, portal_url: str) -> None:
             with urlopen(
                 Request(url + path, headers={"Origin": portal_url}), timeout=6
             ) as response:
-                payload = orjson.loads(response.read())
+                payload = json_codec.loads(response.read())
                 if response.headers.get("Access-Control-Allow-Origin") != portal_url:
                     raise ValueError(
                         f"{url + path} does not allow the browser origin {portal_url}."
@@ -148,7 +148,7 @@ def verify_browser_api(url: str, portal_url: str) -> None:
                     "The configured browser API does not permit scoring preflight from "
                     + portal_url
                 )
-    except (URLError, TimeoutError, orjson.JSONDecodeError) as error:
+    except (URLError, TimeoutError, json_codec.JSONDecodeError) as error:
         raise ValueError(f"Configured browser API {url} could not be verified: {error}") from error
 
 
@@ -272,7 +272,7 @@ def main() -> int:
     try:
         config.write_text(
             "window.STATLINE_PUBLIC_CONFIG = "
-            + orjson.dumps({"apiUrl": browser_api_url}).decode("utf-8")
+            + json_codec.dumps({"apiUrl": browser_api_url}).decode("utf-8")
             + ";\n",
             encoding="utf-8",
         )
@@ -321,7 +321,7 @@ def main() -> int:
             try:
                 request = Request(api_url + "/v4/health", headers={"Origin": portal_url})
                 with urlopen(request, timeout=1) as response:
-                    health = orjson.loads(response.read())
+                    health = json_codec.loads(response.read())
                     allowed_origin = response.headers.get("Access-Control-Allow-Origin")
                 if health.get("ok") is not True or allowed_origin != portal_url:
                     print(
@@ -332,7 +332,7 @@ def main() -> int:
                 with urlopen(
                     Request(api_url + "/openapi.json", headers={"Origin": portal_url}), timeout=3
                 ) as response:
-                    contract = orjson.loads(response.read())
+                    contract = json_codec.loads(response.read())
                     if response.headers.get(
                         "Access-Control-Allow-Origin"
                     ) != portal_url or not isinstance(contract.get("paths"), dict):

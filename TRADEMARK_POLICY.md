@@ -1,6 +1,6 @@
 # StatLine™ Trademark Policy
 
-## Proposed revision for StatLine 4.0.0rc8.dev0
+## Proposed revision for StatLine 4.0.0rc8
 
 This Trademark Policy governs use of the **StatLine** name, StatLine logos, and other branding used to identify the StatLine project, software, and services.
 

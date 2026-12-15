@@ -10,6 +10,7 @@ from statline.core.adapters import list_adapters as _list_adapters
 from statline.core.adapters import load_adapter as _load_adapter
 from statline.core.adapters import supported_adapters as _supported_adapters
 from statline.core.adapters.paths import normalize_adapter_name
+from statline.core.collection import managed_scoring
 from statline.core.scoring import (
     calculate_pri,
     passes_mapped_filters,
@@ -93,7 +94,7 @@ def _score_mapped_rows(
                 caps_override=caps_override,
                 timing=timing,
             )
-            results.append(dict(row_result))
+            results.append(row_result)
 
         return results
 
@@ -109,9 +110,10 @@ def _score_mapped_rows(
         timing=timing,
     )
 
-    return [dict(item) for item in batch_results]
+    return batch_results
 
 
+@managed_scoring
 def score_rows(
     adapter_key: str,
     rows: object,
@@ -133,20 +135,19 @@ def score_rows(
 
     try:
         if input_kind == "raw":
-            indexed_rows = list(enumerate(checked))
-            raw_rows = indexed_rows
             if filters:
-                raw_rows = [
-                    (index, row)
-                    for index, row in raw_rows
+                indices = [
+                    index
+                    for index, row in enumerate(checked)
                     if passes_raw_filters(row, filters, adapter=adapter)
                 ]
+                raw_rows = [checked[index] for index in indices]
+            else:
+                indices = list(range(len(checked)))
+                raw_rows = checked
             stage = timing.stage("map_raw") if timing else nullcontext()
             with stage:
-                mapped = [
-                    dict(row) for row in safe_map_batch(adapter, [row for _, row in raw_rows])
-                ]
-            indices = [index for index, _ in raw_rows]
+                mapped = safe_map_batch(adapter, raw_rows)
         elif input_kind == "mapped":
             mapped = [dict(row) for row in checked]
             indices = list(range(len(checked)))

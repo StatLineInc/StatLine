@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "statline"
-version = "4.0.0rc8.dev0"
+version = "4.0.0rc8"
 description = "An adapter-driven analytics and scoring framework for statistical evaluation, performance modeling, and competitive ranking."
 readme = "README.md"
 requires-python = ">=3.10,<3.16"
@@ -49,7 +49,7 @@ classifiers = [
 
 dependencies = [
   "httpx2>=2.0,<3.0",
-  "orjson>=3.11.9,<4.0",
+  "pydantic-core>=2.50.5,<3.0",
   "pyyaml>=6.0,<7.0",
   "rich>=13.0,<15.0",
   'tomli>=2.0.1,<3.0; python_version<"3.11"',
@@ -178,7 +178,7 @@ gateway = 1
 # `statline.gateway...` / SLAPI launcher should similarly explain:
 #   pip install "statline[gateway]"
 #
-# rc8.dev0 can move entry-point ownership into independently published
+# rc8 can move entry-point ownership into independently published
 # component distributions.
 # -------------------------------------------------------------------
 
@@ -308,6 +308,8 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+fail_under = 53
+precision = 2
 
 # ===================================================================
 # Hatch build configuration

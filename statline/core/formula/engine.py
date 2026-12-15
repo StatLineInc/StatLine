@@ -1,8 +1,7 @@
-"""Strict, authorable mathematical expressions without running adapter Python.
+"""Canonical strict mathematical compiler. Only validated DSL nodes are lowered.
 
-The standard-library AST is only a syntax tree. Every supported node is
-checked and interpreted explicitly. Attribute paths traverse dictionaries only.
-Existing numeric adapter formulas retain their historical semantics within the same engine.
+Generated code has an empty builtins namespace and references only compiler-owned
+helpers, constants, and local context. No adapter source is executed as Python.
 """
 
 from __future__ import annotations
@@ -12,44 +11,32 @@ import math
 from collections.abc import Callable, Mapping
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from functools import cached_property, lru_cache
-from typing import ClassVar, Literal, Protocol, cast
+from typing import Any, ClassVar, Protocol, cast
 
-from statline.core.formula._compat import _dataset_aggregate, _num
-from statline.core.formula._compat import compile_compat as _compile_compat
-from statline.core.types.adapters import ExpressionEvaluator
+from statline.core.formula._compiler import Compiler
+from statline.core.formula._lowering import plain_snapshot
+from statline.core.formula.dataset import DATASET_FUNCTIONS, dataset_aggregate
+from statline.core.formula.errors import FormulaError
+from statline.core.formula.plan import PairProgram
+from statline.core.formula.types import FormulaCallable, FormulaValue, Memo
 
-FormulaValue = int | float | str | bool | None
-FormulaCallable = Callable[[Mapping[str, object]], FormulaValue]
+_MISSING = object()
 
 
 class _CachedExpressionCompiler(Protocol):
-    """A bounded per-instance compiler retaining the public diagnostics API."""
-
     def __call__(self, expression: str) -> FormulaCallable: ...
-
     def cache_info(self) -> object: ...
 
 
 class _CachedVariableCompiler(Protocol):
-    """Cached variable plan callable held by one formula engine instance."""
-
     def __call__(
         self, variables: tuple[tuple[str, str], ...]
     ) -> Callable[[Mapping[str, object]], dict[str, FormulaValue]]: ...
-
     def cache_info(self) -> object: ...
 
 
-class FormulaError(ValueError):
-    """A formula cannot be validated or safely evaluated."""
-
-
 class StatLineFormulaEngine:
-    """Compile user-written expressions with a strict AST allowlist.
-
-    ``legacy`` is deliberately separate: existing adapters keep their historical
-    coercion, zero-defaults, and numeric behavior. New models use ``strict``.
-    """
+    """Compile and cache strict expressions and ordered variable plans."""
 
     _BINOPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
     _UNARY = (ast.UAdd, ast.USub, ast.Not)
@@ -78,44 +65,46 @@ class StatLineFormulaEngine:
             "clamp",
         }
     )
-    _DATASET_FUNCTIONS: ClassVar[dict[str, str]] = {
-        "dataset_max": "max",
-        "dataset_min": "min",
-        "dataset_mean": "mean",
-        "dataset_median": "median",
-        "dataset_sum": "sum",
-        "dataset_count": "count",
-    }
+    _DATASET_FUNCTIONS: ClassVar[dict[str, str]] = DATASET_FUNCTIONS
 
     def __init__(
         self,
         *,
-        mode: Literal["strict", "legacy"] = "strict",
         max_chars: int = 2048,
-        max_nodes: int = 128,
+        max_nodes: int = 256,
         max_depth: int = 24,
         max_abs_value: float = 1e100,
         max_exponent: float = 64.0,
     ) -> None:
-        if mode not in ("strict", "legacy"):
-            raise ValueError("mode must be 'strict' or 'legacy'")
         if min(max_chars, max_nodes, max_depth) < 1 or max_abs_value <= 0 or max_exponent <= 0:
             raise ValueError("Formula limits must be positive")
-        self.mode = mode
-        self.max_chars = max_chars
-        self.max_nodes = max_nodes
-        self.max_depth = max_depth
-        self.max_abs_value = max_abs_value
-        self.max_exponent = max_exponent
+        # Cached constant proofs depend on these limits. A new engine is needed
+        # for a different policy; never mutate the policy behind live callables.
+        self._max_chars = max_chars
+        self._max_nodes = max_nodes
+        self._max_depth = max_depth
+        self._max_abs_value = max_abs_value
+        self._max_exponent = max_exponent
 
-    @staticmethod
-    def compile_compat(expression: str) -> ExpressionEvaluator:
-        """Return a cached, safe compiled numeric adapter formula (rc5 compatible)."""
-        return _compile_compat(expression)
+    @property
+    def max_chars(self) -> int:
+        return self._max_chars
 
-    # Kept as a migration alias for older public imports. All internal callers use
-    # compile_compat; the retired evaluator module is no longer imported.
-    compile_legacy = compile_compat
+    @property
+    def max_nodes(self) -> int:
+        return self._max_nodes
+
+    @property
+    def max_depth(self) -> int:
+        return self._max_depth
+
+    @property
+    def max_abs_value(self) -> float:
+        return self._max_abs_value
+
+    @property
+    def max_exponent(self) -> float:
+        return self._max_exponent
 
     @staticmethod
     @lru_cache(maxsize=512)
@@ -125,87 +114,122 @@ class StatLineFormulaEngine:
         except (SyntaxError, ValueError, RecursionError) as exc:
             raise FormulaError(f"Invalid formula syntax: {exc}") from exc
 
-    @cached_property
-    def compile(self) -> _CachedExpressionCompiler:
-        """Keep the bounded expression cache on the owning engine instance.
-
-        A cached global method retains each previous engine through the cache
-        key. Keeping the wrapper on the instance lets unused engines be freed.
-        """
-        return cast(_CachedExpressionCompiler, lru_cache(maxsize=2048)(self._compile_uncached))
-
-    def _compile_uncached(self, expression: str) -> FormulaCallable:
-        """Validate once, then return a callable accepting a data context.
-
-        Strict mode throws FormulaError for any unknown variable/function or
-        forbidden syntax; it never silently substitutes zero.
-        """
+    def _validated(self, expression: str) -> ast.expr:
         if not isinstance(cast(object, expression), str) or not expression.strip():
             raise FormulaError("Expression must be a non-empty string")
         if len(expression) > self.max_chars:
             raise FormulaError(f"Expression exceeds {self.max_chars} characters")
-        if self.mode == "legacy":
-            old_evaluator = self.compile_compat(expression)
-            return lambda context: old_evaluator(context, _num(context.get("x", 0.0)))
-
         parsed = self._parse(expression)
         if sum(1 for _ in ast.walk(parsed)) > self.max_nodes:
             raise FormulaError(f"Expression exceeds {self.max_nodes} AST nodes")
         self._validate(parsed, depth=0)
-        return lambda context: self._checked(self._evaluate(parsed.body, context))
+        return parsed.body
+
+    @cached_property
+    def compile(self) -> _CachedExpressionCompiler:
+        return cast(_CachedExpressionCompiler, lru_cache(maxsize=2048)(self._compile_uncached))
+
+    def _new_compiler(self, *, pairwise: bool = False) -> Compiler:
+        return Compiler(
+            max_abs_value=self.max_abs_value,
+            operations={
+                "_lookup": self._lookup,
+                "_field": self._field,
+                "_number": self._as_number,
+                "_lookup_number": self._lookup_number,
+                "_number_from_lookup": self._number_from_lookup,
+                "_float": self._float_result,
+                "_checked": self._checked,
+                "_pow": self._pow,
+                "_dataset": self._aggregate_value,
+                "_divide": self._divide,
+                "_floor_divide": self._floor_divide,
+                "_modulo": self._modulo,
+                "_node": self._node,
+            },
+            checked=self._checked,
+            resolve_call=self._resolve_call,
+            compare=self._compare,
+            pairwise=pairwise,
+        )
+
+    def _compile_uncached(self, expression: str) -> FormulaCallable:
+        node = self._validated(expression)
+        compiler = self._new_compiler()
+        compiler.count_repeats(node)
+        lowered = compiler.lower(node)
+        fn = compiler.callable(lowered, scalar=compiler.scalar(node))
+        if not compiler.has_memo:
+            return fn
+        cacheable = compiler.cacheable
+
+        def evaluate(context: Mapping[str, object]) -> FormulaValue:
+            return fn(context, ({}, {}, {}, {}, {}) if cacheable(context) else None)
+
+        return evaluate
 
     def evaluate(self, expression: str, context: Mapping[str, object]) -> FormulaValue:
         return self.compile(expression)(context)
 
+    @cached_property
+    def _compile_variable_plan(self) -> _CachedVariableCompiler:
+        return cast(
+            _CachedVariableCompiler, lru_cache(maxsize=512)(self._compile_variable_plan_uncached)
+        )
+
     def compile_variables(
         self, variables: Mapping[str, str]
     ) -> Callable[[Mapping[str, object]], dict[str, FormulaValue]]:
-        """Compile a named formula chain once for repeated row or pair evaluation.
-
-        The returned callable evaluates in YAML declaration order. Results from
-        earlier variables are made available to later expressions.
-        """
         return self._compile_variable_plan(tuple(variables.items()))
-
-    @cached_property
-    def _compile_variable_plan(self) -> _CachedVariableCompiler:
-        """Cache formula chains only for the lifetime of their engine."""
-        return cast(
-            _CachedVariableCompiler,
-            lru_cache(maxsize=512)(self._compile_variable_plan_uncached),
-        )
 
     def _compile_variable_plan_uncached(
         self, variables: tuple[tuple[str, str], ...]
     ) -> Callable[[Mapping[str, object]], dict[str, FormulaValue]]:
-        plan: list[tuple[str, FormulaCallable]] = []
-        for name, expression in variables:
-            if not name.isidentifier() or name.startswith("_") or name in self._FUNCTIONS:
-                raise FormulaError(f"Invalid variable name: {name!r}")
-            try:
-                plan.append((name, self.compile(expression)))
-            except FormulaError as exc:
-                raise FormulaError(f"variables.{name}: {exc}") from exc
+        program = self._build_plan((variables,), pairwise=False)
 
-        def evaluate_plan(context: Mapping[str, object]) -> dict[str, FormulaValue]:
-            scope: dict[str, object] = dict(context)
-            results: dict[str, FormulaValue] = {}
-            for name, formula in plan:
-                try:
-                    result = formula(scope)
-                except FormulaError as exc:
-                    raise FormulaError(f"variables.{name}: {exc}") from exc
-                results[name] = result
-                scope[name] = result
-            return results
+        def evaluate(context: Mapping[str, object]) -> dict[str, FormulaValue]:
+            caches: Memo | None = (
+                ({}, {}, {}, {}, {}) if program.has_memo and plain_snapshot(context) else None
+            )
+            return program.run(context, caches)
 
-        return evaluate_plan
+        return evaluate
 
     def evaluate_variables(
         self, variables: Mapping[str, str], context: Mapping[str, object]
     ) -> dict[str, FormulaValue]:
-        """One-off variable evaluation; compile_variables is faster in loops."""
         return self.compile_variables(variables)(context)
+
+    @cached_property
+    def _pair_program(self) -> Callable[[tuple[tuple[tuple[str, str], ...], ...]], PairProgram]:
+        return lru_cache(maxsize=256)(self._compile_pair_program)
+
+    def compile_pairwise(self, *sections: Mapping[str, str]) -> PairProgram:
+        """Fuse ordered pair stages; caches are owned by a single group execution."""
+        return self._pair_program(tuple(tuple(section.items()) for section in sections))
+
+    def _compile_pair_program(
+        self, sections: tuple[tuple[tuple[str, str], ...], ...]
+    ) -> PairProgram:
+        return self._build_plan(sections, pairwise=True)
+
+    def _build_plan(
+        self, sections: tuple[tuple[tuple[str, str], ...], ...], *, pairwise: bool
+    ) -> PairProgram:
+        compiler = self._new_compiler(pairwise=pairwise)
+        parsed: list[list[tuple[str, ast.expr]]] = []
+        for section in sections:
+            entries: list[tuple[str, ast.expr]] = []
+            for name, expression in section:
+                if not name.isidentifier() or name.startswith("_") or name in self._FUNCTIONS:
+                    raise FormulaError(f"Invalid variable name: {name!r}")
+                try:
+                    node = self._validated(expression)
+                except FormulaError as exc:
+                    raise FormulaError(f"variables.{name}: {exc}") from exc
+                entries.append((name, node))
+            parsed.append(entries)
+        return compiler.plan(parsed)
 
     def _validate(self, node: ast.AST, depth: int) -> None:
         if depth > self.max_depth:
@@ -273,7 +297,7 @@ class StatLineFormulaEngine:
                 number = float(result)
             except (OverflowError, ValueError) as exc:
                 raise FormulaError("Numeric result exceeds limits") from exc
-            if not math.isfinite(number) or abs(number) > self.max_abs_value:
+            if not math.isfinite(number) or abs(number) > self._max_abs_value:
                 raise FormulaError("Non-finite or oversized numeric result")
             return result
         raise FormulaError(f"Non-scalar formula value: {type(result).__name__}")
@@ -284,130 +308,8 @@ class StatLineFormulaEngine:
         self._checked(value)  # Validate magnitude before conversion.
         return float(value)
 
-    def _ordered_compare(self, left: object, right: object, operator: ast.cmpop) -> bool:
-        """Compare scalar operands only, without relying on arbitrary object methods."""
-        if isinstance(left, str) and isinstance(right, str):
-            a, b = left, right
-            if isinstance(operator, ast.Lt):
-                return a < b
-            if isinstance(operator, ast.LtE):
-                return a <= b
-            if isinstance(operator, ast.Gt):
-                return a > b
-            if isinstance(operator, ast.GtE):
-                return a >= b
-        else:
-            # Reject booleans, dictionaries and mismatched text/numeric types.
-            x, y = self._number(left), self._number(right)
-            if isinstance(operator, ast.Lt):
-                return x < y
-            if isinstance(operator, ast.LtE):
-                return x <= y
-            if isinstance(operator, ast.Gt):
-                return x > y
-            if isinstance(operator, ast.GtE):
-                return x >= y
-        raise FormulaError("Unknown ordered comparison")
-
-    def _evaluate(self, node: ast.AST, context: Mapping[str, object]) -> object:
-        try:
-            result = self._do_evaluate(node, context)
-            # Intermediate dictionary scopes may be traversed, but never returned
-            # as a final formula value (compile() enforces scalar output).
-            return (
-                cast(Mapping[str, object], result)
-                if isinstance(result, Mapping)
-                else self._checked(result)
-            )
-        except FormulaError:
-            raise
-        except (ValueError, OverflowError, ZeroDivisionError, TypeError, ArithmeticError) as exc:
-            raise FormulaError(f"Math evaluation failed: {exc}") from exc
-
-    def _do_evaluate(self, node: ast.AST, context: Mapping[str, object]) -> object:
-        if isinstance(node, ast.Constant):
-            return node.value
-        if isinstance(node, ast.Name):
-            if node.id not in context:
-                raise FormulaError(f"Unknown variable '{node.id}'")
-            return context[node.id]
-        if isinstance(node, ast.Attribute):
-            parent = self._evaluate(node.value, context)
-            if not isinstance(parent, Mapping) or node.attr not in parent:
-                raise FormulaError(f"Missing field '{node.attr}'")
-            return cast(Mapping[str, object], parent)[node.attr]
-        if isinstance(node, ast.UnaryOp):
-            value = self._evaluate(node.operand, context)
-            if isinstance(node.op, ast.Not):
-                return not value
-            num = self._number(value)
-            return num if isinstance(node.op, ast.UAdd) else -num
-        if isinstance(node, ast.BinOp):
-            a = self._number(self._evaluate(node.left, context))
-            b = self._number(self._evaluate(node.right, context))
-            op = node.op
-            if isinstance(op, ast.Add):
-                return a + b
-            if isinstance(op, ast.Sub):
-                return a - b
-            if isinstance(op, ast.Mult):
-                return a * b
-            if isinstance(op, (ast.Div, ast.FloorDiv, ast.Mod)):
-                if b == 0:
-                    raise FormulaError("Division by zero")
-                if isinstance(op, ast.Div):
-                    return a / b
-                if isinstance(op, ast.FloorDiv):
-                    return a // b
-                return a % b
-            if isinstance(op, ast.Pow):
-                return self._pow(a, b)
-        if isinstance(node, ast.BoolOp):
-            if isinstance(node.op, ast.And):
-                and_result: object = True
-                for part in node.values:
-                    and_result = self._evaluate(part, context)
-                    if not and_result:
-                        return and_result
-                return and_result
-            or_result: object = False
-            for part in node.values:
-                or_result = self._evaluate(part, context)
-                if or_result:
-                    return or_result
-            return or_result
-        if isinstance(node, ast.Compare):
-            prev = self._evaluate(node.left, context)
-            for comparison_op, item in zip(node.ops, node.comparators):
-                next_val = self._evaluate(item, context)
-                if isinstance(comparison_op, ast.Eq):
-                    result = prev == next_val
-                elif isinstance(comparison_op, ast.NotEq):
-                    result = prev != next_val
-                else:
-                    result = self._ordered_compare(prev, next_val, comparison_op)
-                if not result:
-                    return False
-                prev = next_val
-            return True
-        if isinstance(node, ast.IfExp):
-            branch = node.body if self._evaluate(node.test, context) else node.orelse
-            return self._evaluate(branch, context)
-        if isinstance(node, ast.Call):
-            assert isinstance(node.func, ast.Name)  # validated at compile time
-            name = node.func.id
-            if name in self._DATASET_FUNCTIONS:
-                assert isinstance(node.args[0], ast.Constant)
-                header = node.args[0].value
-                if not isinstance(header, str):
-                    raise FormulaError("Dataset aggregate requires a literal header name")
-                return _dataset_aggregate(context, self._DATASET_FUNCTIONS[name], header)
-            arguments = [self._evaluate(a, context) for a in node.args]
-            return self._call(name, arguments)
-        raise FormulaError(f"Unsupported expression node: {type(node).__name__}")
-
     def _pow(self, base: float, exponent: float) -> float:
-        if abs(exponent) > self.max_exponent:
+        if abs(exponent) > self._max_exponent:
             raise FormulaError("Exponent exceeds the configured limit")
         if base == 0 and exponent < 0:
             raise FormulaError("Cannot raise zero to a negative power")
@@ -417,64 +319,215 @@ class StatLineFormulaEngine:
         self._checked(result)  # Validate magnitude before numeric conversion.
         return float(result)
 
-    def _call(self, name: str, args: list[object]) -> FormulaValue:
-        nums = [self._number(a) for a in args]
-        if name in ("min", "max", "sum", "mean"):
-            if not nums:
-                raise FormulaError(f"{name} requires at least one argument")
-            if name == "min":
-                return min(nums)
-            if name == "max":
-                return max(nums)
-            if name == "sum":
-                return math.fsum(nums)
-            return math.fsum(nums) / len(nums)
-        if name == "clamp":
-            if len(nums) != 3 or nums[1] > nums[2]:
-                raise FormulaError("clamp(x, lo, hi) requires lo <= hi")
-            return min(max(nums[0], nums[1]), nums[2])
-        if name == "pow":
-            if len(nums) != 2:
-                raise FormulaError("pow(base, exponent) takes 2 arguments")
-            return self._pow(nums[0], nums[1])
-        if name in ("round", "js_fixed"):
-            if len(nums) not in (1, 2):
-                raise FormulaError(f"{name} takes 1 or 2 arguments")
-            ndigits = nums[1] if len(nums) == 2 else 0.0
-            if not float(ndigits).is_integer() or not -10 <= ndigits <= 10:
-                raise FormulaError("Rounding precision must be an integer between -10 and 10")
-            if name == "round":
-                return float(round(nums[0], int(ndigits)))
-            if ndigits < 0:
-                raise FormulaError("js_fixed decimals must be nonnegative")
-            # JS toFixed rounds the stored binary floating point number; Decimal
-            # from_float reproduces this tie handling without binary repr loss.
-            with localcontext() as ctx:
-                ctx.prec = 150
-                quantum = Decimal(1).scaleb(-int(ndigits))
-                return float(Decimal.from_float(nums[0]).quantize(quantum, rounding=ROUND_HALF_UP))
-        one_arg: dict[str, Callable[[float], float]] = {
-            "abs": abs,
-            "exp": math.exp,
-            "log10": math.log10,
-            "log1p": math.log1p,
-            "sqrt": math.sqrt,
-            "sin": math.sin,
-            "cos": math.cos,
-            "tan": math.tan,
-            "floor": math.floor,
-            "ceil": math.ceil,
-            "js_round": lambda x: math.floor(x + 0.5),
-        }
-        if name == "log":
-            if len(nums) == 1:
-                return math.log(nums[0])
-            if len(nums) == 2:
-                return math.log(nums[0], nums[1])
-            raise FormulaError("log takes 1 or 2 arguments")
-        if len(nums) != 1 or name not in one_arg:
-            raise FormulaError(f"{name} requires exactly one number")
-        return self._checked(one_arg[name](nums[0]))
+    def _node(self, value: object) -> object:
+        # Fast path for the overwhelmingly common finite float. Mapping scopes
+        # may be traversed but cannot be returned as a final formula value.
+        if type(value) is float:
+            return self._float_result(value)
+        if isinstance(value, Mapping):
+            return cast(Mapping[str, object], value)
+        return self._checked(value)
 
+    def _float_result(self, value: float) -> float:
+        if not math.isfinite(value) or abs(value) > self._max_abs_value:
+            raise FormulaError("Non-finite or oversized numeric result")
+        return value
+
+    def _as_number(self, value: object) -> float:
+        # The operand has already been checked at its original evaluation point.
+        if type(value) is float:
+            return value
+        if type(value) is int:
+            return float(value)
+        return self._number(value)
+
+    def _lookup(self, context: Mapping[str, object], name: str) -> object:
+        if type(context) is dict:
+            value = cast(dict[str, object], context).get(name, _MISSING)
+            if value is not _MISSING:
+                return self._node(value)
+        elif name in context:
+            return self._node(context[name])
+        raise FormulaError(f"Unknown variable '{name}'")
+
+    def _lookup_number(self, context: Mapping[str, object], name: str) -> float:
+        if type(context) is dict:
+            value = cast(dict[str, object], context).get(name, _MISSING)
+            if type(value) is float:
+                return self._float_result(value)
+            if value is not _MISSING:
+                return self._as_number(self._node(value))
+            raise FormulaError(f"Unknown variable '{name}'")
+        return self._as_number(self._lookup(context, name))
+
+    def _number_from_lookup(self, value: object, name: str, missing: object) -> float:
+        if value is missing:
+            raise FormulaError(f"Unknown variable '{name}'")
+        return self._as_number(self._node(value))
+
+    def _field(self, parent: object, name: str) -> object:
+        if type(parent) is dict:
+            value = cast(dict[str, object], parent).get(name, _MISSING)
+            if value is not _MISSING:
+                return self._node(value)
+        elif isinstance(parent, Mapping):
+            mapping = cast(Mapping[str, object], parent)
+            if name in mapping:
+                return self._node(mapping[name])
+        raise FormulaError(f"Missing field '{name}'")
+
+    def _divide(self, left: float, right: float) -> float:
+        if right == 0:
+            raise FormulaError("Division by zero")
+        return self._float_result(left / right)
+
+    def _floor_divide(self, left: float, right: float) -> float:
+        if right == 0:
+            raise FormulaError("Division by zero")
+        return self._float_result(left // right)
+
+    def _modulo(self, left: float, right: float) -> float:
+        if right == 0:
+            raise FormulaError("Division by zero")
+        return self._float_result(left % right)
+
+    def _compare(
+        self, operation: Callable[[Any, Any], Any], ordered: bool, left: object, right: object
+    ) -> bool:
+        if ordered and not (isinstance(left, str) and isinstance(right, str)):
+            left, right = self._as_number(left), self._as_number(right)
+        return bool(operation(left, right))
+
+    def _aggregate_value(self, context: Mapping[str, object], operation: str, header: str) -> float:
+        # Dataset statistics were historically numeric-normalized at ingestion.
+        return self._float_result(dataset_aggregate(context, operation, header))
+
+    def _resolve_call(self, name: str, arity: int) -> Callable[..., FormulaValue]:
+        """Resolve operation and arity once, never build a dispatch map at runtime.
+
+        Python evaluates *all* arguments before this callable checks their numeric
+        types, matching the former strict interpreter's exception precedence.
+        """
+        number = self._as_number
+        check = self._checked
+        if name == "abs" and arity == 1:
+
+            def absolute(value: object) -> float:
+                return abs(number(value))
+
+            return absolute
+        if name in _UNARY_MATH and arity == 1:
+            function = _UNARY_MATH[name]
+
+            def unary(value: object) -> FormulaValue:
+                return check(function(number(value)))
+
+            return unary
+        if name == "pow" and arity == 2:
+
+            def power(a: object, b: object) -> float:
+                return self._pow(number(a), number(b))
+
+            return power
+        if name == "log" and arity == 1:
+
+            def log(a: object) -> FormulaValue:
+                return check(math.log(number(a)))
+
+            return log
+        if name == "log" and arity == 2:
+
+            def log_base(a: object, b: object) -> FormulaValue:
+                return check(math.log(number(a), number(b)))
+
+            return log_base
+        if name in ("min", "max") and arity == 2:
+            extremum = min if name == "min" else max
+
+            def two_extrema(a: object, b: object) -> float:
+                return extremum(number(a), number(b))
+
+            return two_extrema
+        if name in ("round", "js_fixed") and arity in (1, 2):
+            fixed = name == "js_fixed"
+
+            def rounding(a: object, b: object = 0.0) -> float:
+                return self._round(number(a), number(b), fixed=fixed)
+
+            return rounding
+        if name == "clamp" and arity == 3:
+
+            def clamp(a: object, b: object, c: object) -> float:
+                x, lo, hi = number(a), number(b), number(c)
+                if lo > hi:
+                    raise FormulaError("clamp(x, lo, hi) requires lo <= hi")
+                return min(max(x, lo), hi)
+
+            return clamp
+        if name in ("min", "max", "sum", "mean") and arity:
+            if name == "mean":
+
+                def mean(*args: object) -> FormulaValue:
+                    return check(math.fsum([number(arg) for arg in args]) / arity)
+
+                return mean
+            if name == "sum":
+
+                def total(*args: object) -> FormulaValue:
+                    return check(math.fsum([number(arg) for arg in args]))
+
+                return total
+            extremum = min if name == "min" else max
+
+            def many_extrema(*args: object) -> float:
+                return extremum([number(arg) for arg in args])
+
+            return many_extrema
+        if name in ("min", "max", "sum", "mean"):
+            message = f"{name} requires at least one argument"
+        elif name == "clamp":
+            message = "clamp(x, lo, hi) requires lo <= hi"
+        elif name == "pow":
+            message = "pow(base, exponent) takes 2 arguments"
+        elif name in ("round", "js_fixed", "log"):
+            message = f"{name} takes 1 or 2 arguments"
+        else:
+            message = f"{name} requires exactly one number"
+
+        def invalid(*args: object) -> FormulaValue:
+            for arg in args:
+                number(arg)
+            raise FormulaError(message)
+
+        return invalid
+
+    def _round(self, value: float, ndigits: float, *, fixed: bool) -> float:
+        if not ndigits.is_integer() or not -10 <= ndigits <= 10:
+            raise FormulaError("Rounding precision must be an integer between -10 and 10")
+        if not fixed:
+            return self._float_result(float(round(value, int(ndigits))))
+        if ndigits < 0:
+            raise FormulaError("js_fixed decimals must be nonnegative")
+        with localcontext() as ctx:
+            ctx.prec = 150
+            quantum = Decimal(1).scaleb(-int(ndigits))
+            return self._float_result(
+                float(Decimal.from_float(value).quantize(quantum, rounding=ROUND_HALF_UP))
+            )
+
+
+_UNARY_MATH: dict[str, Callable[[float], float]] = {
+    "abs": abs,
+    "exp": math.exp,
+    "log10": math.log10,
+    "log1p": math.log1p,
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "floor": math.floor,
+    "ceil": math.ceil,
+    "js_round": lambda x: math.floor(x + 0.5),
+}
 
 __all__ = ["FormulaCallable", "FormulaError", "FormulaValue", "StatLineFormulaEngine"]

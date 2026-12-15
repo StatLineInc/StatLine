@@ -12,11 +12,12 @@ from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 from typing import Any, TextIO, cast
 
-import orjson
 import yaml
 
+from statline.core import json_codec
 from statline.core.adapters.compile import compile_adapter
 from statline.core.adapters.load import load_spec
+from statline.core.collection import scoring_run
 from statline.core.datasets import load_dataset
 from statline.core.presentation import (
     profile_names,
@@ -135,11 +136,11 @@ def _write_machine_output(
 ) -> None:
     format_lower = format_name.casefold()
     if format_lower == "json":
-        output.write(orjson.dumps(list(rows), option=orjson.OPT_INDENT_2).decode("utf-8"))
+        output.write(json_codec.dumps(list(rows), indent=2).decode("utf-8"))
         output.write("\n")
         return
     if format_lower == "jsonl":
-        output.writelines(orjson.dumps(dict(row)).decode("utf-8") + "\n" for row in rows)
+        output.writelines(json_codec.dumps(dict(row)).decode("utf-8") + "\n" for row in rows)
         return
     if format_lower == "csv":
         fields: list[str] = []
@@ -210,7 +211,10 @@ def _run_native_comparison(
         raise TypeError("Invalid native pairwise configuration")
     with times.stage("load_pairwise_inputs") if times else nullcontext():
         a, b = read_inputs(spec, package_root, a=args.a, b=args.b)
-    with times.stage("score_pairwise") if times else nullcontext():
+    with (
+        scoring_run(times),
+        times.stage("score_pairwise") if times else nullcontext(),
+    ):
         configured = {
             name: profile.value
             for name, profile in adapter.score_profiles.items()

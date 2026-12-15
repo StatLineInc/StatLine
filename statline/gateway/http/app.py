@@ -30,7 +30,7 @@ from statline import __version__
 from statline.core.adapters import list_adapters
 from statline.gateway.http.discovery import router as discovery_router
 from statline.gateway.http.errors import SlapiError, to_http_exception
-from statline.gateway.http.json_codec import ORJSONResponse
+from statline.gateway.http.json_codec import CoreJSONResponse
 from statline.gateway.http.portal import configure_portal_cors
 from statline.gateway.http.routes_api import api_router, public_router
 from statline.gateway.http.routes_auth import admin_router, auth_router, mod_router
@@ -68,22 +68,22 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-def _json_error_response(exception: Exception) -> ORJSONResponse:
+def _json_error_response(exception: Exception) -> CoreJSONResponse:
     mapped = to_http_exception(exception)
     if isinstance(mapped, tuple):
         status, detail = mapped
     else:
         status = int(getattr(mapped, "status_code", 500))
         detail = getattr(mapped, "detail", "Internal Server Error")
-    return ORJSONResponse(status_code=status, content={"detail": detail})
+    return CoreJSONResponse(status_code=status, content={"detail": detail})
 
 
-async def _gateway_error_handler(_request: object, exception: Exception) -> ORJSONResponse:
+async def _gateway_error_handler(_request: object, exception: Exception) -> CoreJSONResponse:
     return _json_error_response(exception)
 
 
-async def _sqlite_error_handler(_request: object, _exception: Exception) -> ORJSONResponse:
-    return ORJSONResponse(
+async def _sqlite_error_handler(_request: object, _exception: Exception) -> CoreJSONResponse:
+    return CoreJSONResponse(
         status_code=503,
         content={"detail": "Gateway storage is temporarily unavailable"},
     )
@@ -92,7 +92,7 @@ async def _sqlite_error_handler(_request: object, _exception: Exception) -> ORJS
 async def _http_error_handler(_request: Request, exception: StarletteHTTPException) -> Response:
     if not is_body_allowed_for_status_code(exception.status_code):
         return Response(status_code=exception.status_code, headers=exception.headers)
-    return ORJSONResponse(
+    return CoreJSONResponse(
         status_code=exception.status_code,
         content={"detail": exception.detail},
         headers=exception.headers,
@@ -101,8 +101,10 @@ async def _http_error_handler(_request: Request, exception: StarletteHTTPExcepti
 
 async def _validation_error_handler(
     _request: Request, exception: RequestValidationError
-) -> ORJSONResponse:
-    return ORJSONResponse(status_code=422, content={"detail": jsonable_encoder(exception.errors())})
+) -> CoreJSONResponse:
+    return CoreJSONResponse(
+        status_code=422, content={"detail": jsonable_encoder(exception.errors())}
+    )
 
 
 app = FastAPI(
@@ -115,7 +117,7 @@ app = FastAPI(
     openapi_url="/openapi.json",
     openapi_tags=_TAGS,
     lifespan=lifespan,
-    default_response_class=ORJSONResponse,
+    default_response_class=CoreJSONResponse,
     swagger_ui_parameters={
         "defaultModelsExpandDepth": 1,
         "displayRequestDuration": True,
@@ -143,7 +145,7 @@ else:
     raise RuntimeError("OpenAPI route was not registered")
 
 
-async def _orjson_openapi(request: Request) -> ORJSONResponse:
+async def _core_json_openapi(request: Request) -> CoreJSONResponse:
     # The framework endpoint prepares the schema, including root_path servers.
     # Generate the schema directly to avoid a second serialization pass.
     root_path = request.scope.get("root_path", "").rstrip("/")
@@ -153,12 +155,12 @@ async def _orjson_openapi(request: Request) -> ORJSONResponse:
         and not any(server.get("url") == root_path for server in app.servers)
     ):
         app.servers.insert(0, {"url": root_path})
-    return ORJSONResponse(app.openapi())
+    return CoreJSONResponse(app.openapi())
 
 
 # Keep the existing route order and name so Swagger/ReDoc links still resolve.
 app.router.routes[app.router.routes.index(_route)] = Route(
-    _route.path, _orjson_openapi, name=_route.name, include_in_schema=False
+    _route.path, _core_json_openapi, name=_route.name, include_in_schema=False
 )
 
 app.add_middleware(

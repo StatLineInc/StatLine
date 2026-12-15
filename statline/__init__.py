@@ -28,14 +28,8 @@ from statline.public import (
     score_row,
 )
 
-# Temporary RC8.dev0 garbage collection policy.
-# Custom collection management is outside this development patch.
-
-# Switch to 'false' to re-enable automatic garbage collection.
-_DISABLE_AUTOMATIC_GC = True
-
-if _DISABLE_AUTOMATIC_GC and gc.isenabled():
-    gc.disable()
+# RC8 uses explicit post-scoring sweeps in core.collection.
+gc.disable()
 
 __all__ = [
     "CompiledAdapter",

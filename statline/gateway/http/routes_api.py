@@ -17,7 +17,7 @@ from statline.gateway.adapters.scoring import get_adapter, score_rows
 from statline.gateway.http.dependencies import SCOPE_USERBASE, require_scope
 from statline.gateway.http.discovery import api_metadata
 from statline.gateway.http.errors import BadRequest, NotFound
-from statline.gateway.http.json_codec import ORJSONRoute
+from statline.gateway.http.json_codec import CoreJSONRoute
 from statline.gateway.http.models import (
     AdapterCatalog,
     AdapterOut,
@@ -41,9 +41,9 @@ from statline.gateway.http.resources import (
     dataset_rows,
 )
 
-public_router = APIRouter(route_class=ORJSONRoute, tags=["service"])
+public_router = APIRouter(route_class=CoreJSONRoute, tags=["service"])
 api_router = APIRouter(
-    route_class=ORJSONRoute,
+    route_class=CoreJSONRoute,
     prefix="/v4",
     dependencies=[Depends(require_scope(SCOPE_USERBASE))],
 )

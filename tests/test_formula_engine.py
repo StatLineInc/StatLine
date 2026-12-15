@@ -111,13 +111,14 @@ def test_strict_resource_limits() -> None:
         StatLineFormulaEngine(max_depth=1).compile("2 + 3")
 
 
-def test_legacy_zero_fallback_and_division_behavior_unchanged() -> None:
-    engine = StatLineFormulaEngine(mode="legacy")
-    assert engine.evaluate("1/0", {}) == 0
-    assert engine.evaluate("x + unknown", {"x": 4}) == 4
-    assert compile_expr("pow(2, 3)")({}, 0.0) == 0.0  # preexisting unsupported function
-    assert compile_expr("1 / 0")({}, 0.0) == 0.0
-    assert compile_expr("3 + 2 * x")({"x": 4.0}, 4.0) == 11
+def test_unified_strict_engine_rejects_legacy_fallbacks() -> None:
+    engine = StatLineFormulaEngine()
+    with pytest.raises(FormulaError, match="Unknown variable"):
+        engine.evaluate("missing + 2", {})
+    with pytest.raises(FormulaError, match="Division by zero"):
+        engine.evaluate("1 / 0", {})
+    with pytest.raises(FormulaError, match="Unknown variable"):
+        compile_expr("missing + 2")({}, 0.0)
 
 
 def test_six_driver_elo_exact_reference() -> None:

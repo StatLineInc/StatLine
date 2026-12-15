@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Literal, cast
 
 import httpx2
-import orjson
 from typer.testing import CliRunner
 
 from statline import __version__
+from statline.core import json_codec
 
 SessionMode = Literal["auto", "local", "remote"]
 
@@ -175,7 +175,7 @@ class StatLineSession:
             headers["Authorization"] = f"Bearer {api_key}"
 
         started = time.perf_counter()
-        body = None if json_body is None else orjson.dumps(json_body)
+        body = None if json_body is None else json_codec.dumps(json_body)
         if body is not None:
             headers["Content-Type"] = "application/json"
         response = await self._client.request(method, path, headers=headers, content=body)
@@ -183,13 +183,13 @@ class StatLineSession:
         if response.is_error:
             detail: object
             try:
-                detail = cast(object, orjson.loads(response.content))
+                detail = cast(object, json_codec.loads(response.content))
             except ValueError:
                 detail = response.text
             raise SessionRequestError(f"SLAPI {response.status_code}: {detail}")
         if not response.content:
             return {}
-        return cast(object, orjson.loads(response.content))
+        return cast(object, json_codec.loads(response.content))
 
     def _api_key(self) -> str:
         env_key = (os.getenv("STATLINE_API_KEY") or os.getenv("SLAPI_API_KEY") or "").strip()
