@@ -11,4 +11,8 @@ class ScopeConfig:
     last_sync_ts: int | None
 
 
-__all__ = ["ScopeConfig"]
+class ScopeSyncError(RuntimeError):
+    """Recoverable failure reported by a scope synchronization integration."""
+
+
+__all__ = ["ScopeConfig", "ScopeSyncError"]

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import io
-import json
 import zipfile
 from pathlib import Path
 
 import pytest
 from statline.app.cli.main import app
+from statline.core import json_codec
 from statline.core.adapters.load import load_spec
 from statline.core.statpacks import (
     inspect_statpack,
@@ -48,14 +48,17 @@ def test_manifest_render_unpack_and_run_round_trip(tmp_path: Path) -> None:
     stderr = io.StringIO()
     exit_code = run_statpack(
         source,
-        ["--limit", "1", "--format", "json"],
+        ["--limit", "1", "--format", "json", "--timing"],
         stdout=stdout,
         stderr=stderr,
     )
 
-    payload = json.loads(stdout.getvalue())
+    payload = json_codec.loads(stdout.getvalue())
 
     assert exit_code == 0, stderr.getvalue()
+    timing = stderr.getvalue()
+    assert timing.count("gc_collect") == 1
+    assert timing.index("score_rows") < timing.index("gc_collect") < timing.index("render_output")
     assert len(payload) == 1
     assert "PRI" in payload[0]
 

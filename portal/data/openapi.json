@@ -4,7 +4,7 @@
     "title": "StatLine API",
     "summary": "Adapter-driven dataset scoring",
     "description": "\nStatLine v4 exposes adapters, packaged datasets, and one scoring pipeline.\n\n## Two-step dataset scoring\n\n1. Read CSV data as JSON with `GET /v4/datasets/{dataset}`.\n2. Send the returned `rows` to `POST /v4/score` with an adapter.\n\nFor server-side convenience, `POST /v4/score` can also receive the packaged\n`dataset` path directly. The scorer accepts exactly one of `row`, `rows`, or\n`dataset`; raw mapping and PRI calculation are internal stages rather than\nseparate endpoints.\n",
-    "version": "4.0.0rc7"
+    "version": "4.0.0rc8"
   },
   "paths": {
     "/": {
@@ -2162,6 +2162,55 @@
   },
   "components": {
     "schemas": {
+      "AdapterCache": {
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "hits": {
+            "type": "integer",
+            "title": "Hits"
+          },
+          "misses": {
+            "type": "integer",
+            "title": "Misses"
+          },
+          "last_rebuild_ms": {
+            "type": "number",
+            "title": "Last Rebuild Ms"
+          },
+          "adapters": {
+            "type": "integer",
+            "title": "Adapters"
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names"
+          },
+          "specs": {
+            "type": "integer",
+            "title": "Specs"
+          },
+          "compiled": {
+            "type": "integer",
+            "title": "Compiled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generation",
+          "hits",
+          "misses",
+          "last_rebuild_ms",
+          "adapters",
+          "names",
+          "specs",
+          "compiled"
+        ],
+        "title": "AdapterCache"
+      },
       "AdapterCatalog": {
         "properties": {
           "adapters": {
@@ -2172,11 +2221,7 @@
             "title": "Adapters"
           },
           "cache": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object",
-            "title": "Cache"
+            "$ref": "#/components/schemas/AdapterCache"
           }
         },
         "additionalProperties": false,
@@ -3333,9 +3378,9 @@
     }
   ],
   "x-statline-snapshot": {
-    "source_release": "4.0.0rc7",
-    "generated_at": "2026-12-12T09:55:59.306914+00:00",
-    "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
+    "source_release": "4.0.0rc8",
+    "generated_at": "2026-12-15T11:14:03.465995+00:00",
+    "source_sha256": "aa9352894b0181748c298e02655e0bf2c9cd9718f542cc2e3c96e6b57dc260bd",
     "response_format": "compact opt-in; legacy default"
   }
 }

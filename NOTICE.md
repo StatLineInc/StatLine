@@ -1,4 +1,4 @@
-# StatLine RC7 licensing and release notice
+# StatLine rc8 licensing and release notice
 
 Copyright © 2026 StatLine, Inc., and applicable contributors.
 

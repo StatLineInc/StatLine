@@ -3,7 +3,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import os
 import secrets
 import sqlite3
@@ -23,6 +22,7 @@ from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED, HTTP_403_FORBIDDEN
 
+from statline.core import json_codec
 from statline.gateway.auth.permissions import expand_scopes, validate_scopes
 from statline.gateway.auth.types import Principal
 from statline.gateway.storage.sqlite import connect as _sqlite_connect
@@ -159,9 +159,22 @@ def _sha256_hex(raw: str | bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _json_canon(obj: Any) -> bytes:
+def json_canon(obj: Any) -> bytes:
     # Canonical JSON for signing/verifying
-    return json.dumps(obj, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    encoded = json_codec.dumps(obj, sort_keys=True)
+    if encoded.isascii() and b"\x7f" not in encoded:
+        return encoded
+
+    # The v1 token format signs ASCII-escaped JSON, including surrogate pairs.
+    def escape_character(char: str) -> str:
+        units = char.encode("utf-16-be")
+        return "".join(
+            f"\\u{int.from_bytes(units[i : i + 2], 'big'):04x}" for i in range(0, len(units), 2)
+        )
+
+    return "".join(
+        escape_character(c) if ord(c) >= 127 else c for c in encoded.decode("utf-8")
+    ).encode("ascii")
 
 
 # =============================================================================
@@ -465,10 +478,10 @@ def admin_mint_regtoken(
         raise RuntimeError("Cannot mint reg tokens: DEVKEY private key not available")
 
     payload = _reg_payload(org=org, scopes=scopes or ["userbase"], ttl_days=ttl_days)
-    msg = b"statline-regtoken-v1\n" + _json_canon(payload)
+    msg = b"statline-regtoken-v1\n" + json_canon(payload)
     sig = priv.sign(msg)
 
-    tok = "reg_" + _b64u_encode(_json_canon(payload)) + "." + _b64u_encode(sig)
+    tok = "reg_" + _b64u_encode(json_canon(payload)) + "." + _b64u_encode(sig)
     return tok
 
 
@@ -485,7 +498,7 @@ def verify_regtoken(token: str) -> dict[str, Any]:
         p_b64, s_b64 = body.split(".", 1)
         payload_raw = _b64u_decode(p_b64)
         sig = _b64u_decode(s_b64)
-        payload = cast(dict[str, Any], json.loads(payload_raw.decode("utf-8")))
+        payload = cast(dict[str, Any], json_codec.loads(payload_raw))
     except (TypeError, ValueError, UnicodeDecodeError):
         raise HTTPException(HTTP_401_UNAUTHORIZED, "Malformed reg token") from None
 
@@ -498,7 +511,7 @@ def verify_regtoken(token: str) -> dict[str, Any]:
         raise HTTPException(HTTP_403_FORBIDDEN, "reg token expired")
 
     pub = _load_dev_public()
-    msg = b"statline-regtoken-v1\n" + _json_canon(payload)
+    msg = b"statline-regtoken-v1\n" + json_canon(payload)
     try:
         pub.verify(sig, msg)
     except InvalidSignature:
@@ -584,7 +597,7 @@ def create_enrollment_request(
     request_id = uuid.uuid4().hex
     device_id = uuid.uuid4().hex
 
-    meta_json = json.dumps(meta or {}, separators=(",", ":"), sort_keys=True)
+    meta_json = json_codec.dumps(meta or {}, sort_keys=True).decode("utf-8")
 
     conn = _connect()
     try:
@@ -600,7 +613,7 @@ def create_enrollment_request(
                 org,
                 user,
                 email,
-                json.dumps(scopes),
+                json_codec.dumps(scopes).decode("utf-8"),
                 device_id,
                 device_pub_b64,
                 meta_json,
@@ -637,9 +650,9 @@ def admin_list_enrollments(status: str = "PENDING") -> list[dict[str, Any]]:
                     "org": r["org"],
                     "user": r["user"],
                     "email": r["email"],
-                    "scopes": json.loads(r["scopes_json"]),
+                    "scopes": json_codec.loads(r["scopes_json"]),
                     "device_id": r["device_id"],
-                    "meta": json.loads(r["meta_json"] or "{}"),
+                    "meta": json_codec.loads(r["meta_json"] or "{}"),
                     "status": r["status"],
                     "created_at": r["created_at"],
                     "decided_at": r["decided_at"],
@@ -689,10 +702,10 @@ def admin_approve_enrollment(
 
         meta = {}
         try:
-            meta = json.loads(row["meta_json"] or "{}")
+            meta = json_codec.loads(row["meta_json"] or "{}")
             if not isinstance(meta, dict):
                 meta = {}
-        except (TypeError, json.JSONDecodeError):
+        except (TypeError, json_codec.JSONDecodeError):
             meta = {}
 
         # Upsert device record
@@ -818,7 +831,7 @@ def create_api_key_for_device(
             raise HTTPException(HTTP_403_FORBIDDEN, f"Device not active: {d['status']}")
 
         org = cast(str, d["org"])
-        device_scopes_raw = set(json.loads(d["scopes_json"]))
+        device_scopes_raw = set(json_codec.loads(d["scopes_json"]))
         device_scopes = expand_scopes(validate_scopes(device_scopes_raw))
 
         req_scopes_raw = set(scopes or list(device_scopes_raw))
@@ -848,7 +861,7 @@ def create_api_key_for_device(
                 org,
                 owner,
                 device_id,
-                json.dumps(sorted(req_scopes)),
+                json_codec.dumps(sorted(req_scopes)).decode("utf-8"),
                 now,
                 now,
                 exp,
@@ -899,7 +912,7 @@ def admin_list_apikeys(org: str | None = None) -> list[dict[str, Any]]:
                     "org": r["org"],
                     "owner": r["owner"],
                     "device_id": r["device_id"],
-                    "scopes": json.loads(r["scopes_json"]),
+                    "scopes": json_codec.loads(r["scopes_json"]),
                     "access": bool(r["access"]),
                     "created_at": r["created_at"],
                     "last_used_at": r["last_used_at"],
@@ -1269,7 +1282,7 @@ async def require_principal(request: Request) -> Principal:
         auth_mode = "api_key"
         device_verified = False
 
-    raw_scopes = set(json.loads(str(api["scopes_json"])))
+    raw_scopes = set(json_codec.loads(str(api["scopes_json"])))
     raw_scopes = validate_scopes(raw_scopes)
     scopes = expand_scopes(raw_scopes)
 
@@ -1331,10 +1344,10 @@ def get_enrollment_request(request_id: str) -> dict[str, Any] | None:
             "org": r["org"],
             "user": r["user"],
             "email": r["email"],
-            "scopes": json.loads(r["scopes_json"]),
+            "scopes": json_codec.loads(r["scopes_json"]),
             "device_id": r["device_id"],
             "device_pub_b64": r["device_pub_b64"],
-            "meta": json.loads(r["meta_json"] or "{}"),
+            "meta": json_codec.loads(r["meta_json"] or "{}"),
             "status": r["status"],
             "created_at": r["created_at"],
             "decided_at": r["decided_at"],
@@ -1368,9 +1381,9 @@ def create_apikey_request(
             raise HTTPException(HTTP_403_FORBIDDEN, f"Device not active: {d['status']}")
 
         org = cast(str, d["org"])
-        device_scopes = set(json.loads(cast(str, d["scopes_json"])))
+        device_scopes = set(json_codec.loads(cast(str, d["scopes_json"])))
 
-        device_scopes_raw = set(json.loads(cast(str, d["scopes_json"])))
+        device_scopes_raw = set(json_codec.loads(cast(str, d["scopes_json"])))
         device_scopes = expand_scopes(validate_scopes(device_scopes_raw))
 
         req_scopes_raw = set(scopes or list(device_scopes_raw))
@@ -1394,7 +1407,7 @@ def create_apikey_request(
                 org,
                 device_id,
                 owner,
-                json.dumps(sorted(req_scopes)),
+                json_codec.dumps(sorted(req_scopes)).decode("utf-8"),
                 int(ttl_days) if ttl_days is not None else None,
                 now,
             ),
@@ -1453,14 +1466,14 @@ def admin_list_apikey_requests(
                     "org": r["org"],
                     "device_id": r["device_id"],
                     "owner": r["owner"],
-                    "requested_scopes": json.loads(r["scopes_json"]),
+                    "requested_scopes": json_codec.loads(r["scopes_json"]),
                     "ttl_days": r["ttl_days"],
                     "status": r["status"],
                     "created_at": r["created_at"],
                     "decided_at": r["decided_at"],
                     "decided_by": r["decided_by"],
                     "decision_note": r["decision_note"],
-                    "approved_scopes": json.loads(r["approved_scopes_json"])
+                    "approved_scopes": json_codec.loads(r["approved_scopes_json"])
                     if r["approved_scopes_json"]
                     else None,
                     "claimed_at": r["claimed_at"],
@@ -1499,10 +1512,10 @@ def admin_approve_apikey_request(
         if d is None or d["status"] != "ACTIVE":
             return False
 
-        device_scopes_raw = set(json.loads(cast(str, d["scopes_json"])))
+        device_scopes_raw = set(json_codec.loads(cast(str, d["scopes_json"])))
         device_scopes = expand_scopes(validate_scopes(device_scopes_raw))
 
-        requested_raw = set(json.loads(cast(str, r["scopes_json"])))
+        requested_raw = set(json_codec.loads(cast(str, r["scopes_json"])))
         requested = validate_scopes(requested_raw)
 
         approved_raw = set(scopes) if scopes is not None else set(requested)
@@ -1522,7 +1535,13 @@ def admin_approve_apikey_request(
                 approved_scopes_json=?
             WHERE request_id=?
             """,
-            (now, decided_by, decision_note, json.dumps(sorted(approved)), request_id),
+            (
+                now,
+                decided_by,
+                decision_note,
+                json_codec.dumps(sorted(approved)).decode("utf-8"),
+                request_id,
+            ),
         )
         conn.commit()
         return True
@@ -1579,14 +1598,14 @@ def list_apikey_requests_for_device(device_id: str) -> list[dict[str, Any]]:
                     "org": r["org"],
                     "device_id": r["device_id"],
                     "owner": r["owner"],
-                    "requested_scopes": json.loads(r["scopes_json"]),
+                    "requested_scopes": json_codec.loads(r["scopes_json"]),
                     "ttl_days": r["ttl_days"],
                     "status": r["status"],
                     "created_at": r["created_at"],
                     "decided_at": r["decided_at"],
                     "decided_by": r["decided_by"],
                     "decision_note": r["decision_note"],
-                    "approved_scopes": json.loads(r["approved_scopes_json"])
+                    "approved_scopes": json_codec.loads(r["approved_scopes_json"])
                     if r["approved_scopes_json"]
                     else None,
                     "claimed_at": r["claimed_at"],
@@ -1634,11 +1653,11 @@ def claim_apikey_request(*, request_id: str, device_id: str) -> tuple[str, dict[
         if org != cast(str, r["org"]):
             raise HTTPException(HTTP_403_FORBIDDEN, "org mismatch")
 
-        device_scopes_raw = set(json.loads(cast(str, d["scopes_json"])))
+        device_scopes_raw = set(json_codec.loads(cast(str, d["scopes_json"])))
         device_scopes = expand_scopes(validate_scopes(device_scopes_raw))
 
         scopes_src = cast(str, r["approved_scopes_json"] or r["scopes_json"])
-        req_scopes_raw = set(json.loads(scopes_src))
+        req_scopes_raw = set(json_codec.loads(scopes_src))
         req_scopes = validate_scopes(req_scopes_raw)
 
         if not req_scopes.issubset(device_scopes):
@@ -1671,7 +1690,7 @@ def claim_apikey_request(*, request_id: str, device_id: str) -> tuple[str, dict[
                         org,
                         owner,
                         device_id,
-                        json.dumps(sorted(req_scopes)),
+                        json_codec.dumps(sorted(req_scopes)).decode("utf-8"),
                         now,
                         now,
                         exp,
@@ -1736,7 +1755,7 @@ def list_apikeys_for_device(device_id: str) -> list[dict[str, Any]]:
                     "org": r["org"],
                     "owner": r["owner"],
                     "device_id": r["device_id"],
-                    "scopes": json.loads(r["scopes_json"]),
+                    "scopes": json_codec.loads(r["scopes_json"]),
                     "access": bool(r["access"]),
                     "created_at": r["created_at"],
                     "last_used_at": r["last_used_at"],

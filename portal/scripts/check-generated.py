@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import json
 import sys
 from pathlib import Path
 
@@ -12,13 +11,14 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
+from pydantic_core import from_json
 from source_contract import source_fingerprint
 
 
 def main() -> int:
     portal = Path(__file__).resolve().parents[1]
     source = portal.parent
-    product = json.loads((portal / "data/product.json").read_text())
+    product = from_json((portal / "data/product.json").read_bytes(), allow_inf_nan=False)
     actual = source_fingerprint(source)
     expected_version = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))[
         "project"
@@ -38,12 +38,12 @@ def main() -> int:
         ).read_bytes():
             print("Saved/downloadable contract mismatch: " + name)
             return 1
-    spec = json.loads((portal / "data/openapi.json").read_text())
+    spec = from_json((portal / "data/openapi.json").read_bytes(), allow_inf_nan=False)
     assert spec["x-statline-snapshot"]["source_sha256"] == actual
     assert spec["info"]["version"] == product["engine_version"]
     assert "response_format" in spec["components"]["schemas"]["ScoreIn"]["properties"]
     for name in ("sample-players-results.json", "sample-teams-results.json"):
-        bundle = json.loads((portal / "public/downloads" / name).read_text())
+        bundle = from_json((portal / "public/downloads" / name).read_bytes(), allow_inf_nan=False)
         assert bundle["source_sha256"] == actual
         response = bundle["api_response"]
         assert response["response_format"] == "compact"

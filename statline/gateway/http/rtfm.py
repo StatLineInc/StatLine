@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from statline.gateway.http.discovery import api_metadata
+
 HTML = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="index,follow">
 <title>StatLine · Live API reference</title>
-<link rel="icon" type="image/png" href="https://statline.dev/favicon.png">
 <style>
 :root{color-scheme:dark;--background:#080e0d;--foreground:#eff5f2;--card:#101a17;--primary:#7fe4ae;--border:#26392f;--muted:#9aafa4;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--foreground);font:15px/1.7 Inter,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
@@ -95,4 +96,4 @@ fetch("/openapi.json",{cache:"no-store",credentials:"omit"}).then(function(respo
 
 def render_reference() -> str:
     """Render source-version-neutral documentation; the browser reads live OpenAPI."""
-    return HTML
+    return HTML.replace("</head>", api_metadata("/rtfm") + "</head>", 1)

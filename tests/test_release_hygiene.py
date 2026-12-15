@@ -71,19 +71,19 @@ def test_scanner_catches_material_outside_the_expected_secret_folder(
 
 
 def test_cli_reader_expands_compact_details_without_changing_mapping() -> None:
-    from statline.app.cli.main import _score_response_data
+    from statline.app.cli.main import score_response_data
 
     response = {
         "shared": {"weights": {"a": 1}},
         "results": [{"pri": 99, "source_index": 4}],
         "mapped": [{"a": 3}],
     }
-    assert _score_response_data(response, one=True) == {
+    assert score_response_data(response, one=True) == {
         "weights": {"a": 1},
         "pri": 99,
         "source_index": 4,
     }
-    assert _score_response_data(response, one=False, mapped=True) == [{"a": 3}]
+    assert score_response_data(response, one=False, mapped=True) == [{"a": 3}]
 
 
 def test_wheel_force_includes_exist_and_are_public() -> None:
@@ -109,7 +109,7 @@ def test_wheel_force_includes_exist_and_are_public() -> None:
         assert force[path] == f"statline/{path}"
 
 
-def test_rc7_import_preserves_disabled_automatic_gc() -> None:
+def test_rc8_dev0_import_preserves_disabled_automatic_gc() -> None:
     import subprocess
     import sys
 

@@ -1,0 +1,29 @@
+# StatLine
+
+> Public-source scoring infrastructure operated by StatLine, Inc. One engine for Python, local tools, and the API.
+
+StatLine uses reusable adapters, configurable profiles and portable StatPacks to turn raw data into structured, explainable scores. Hosted API access is invite-only; self-hosting is available. Public-source access does not imply unrestricted commercial-use rights.
+
+## Product and architecture
+
+- [Product website](https://statline.dev/): Overview of the scoring infrastructure.
+- [Scoring engine](https://statline.dev/product/scorer/): Core scoring model.
+- [Adapters](https://statline.dev/product/adapters/): Schema mapping and configuration.
+- [StatPacks](https://statline.dev/product/statpacks/): Portable scoring packages.
+- [Architecture](https://statline.dev/architecture/): Product architecture.
+
+## Documentation
+
+- [Documentation](https://statline.dev/docs/): Documentation index.
+- [Local tools](https://statline.dev/docs/local/): Local workflows.
+- [API documentation](https://statline.dev/docs/api/): Gateway usage.
+- [Live API reference](https://api.statline.dev/rtfm): Current API contract.
+- [OpenAPI specification](https://api.statline.dev/openapi.json): Machine-readable API definition.
+- [Source and licensing](https://statline.dev/open-source/wh): Source access and applicable terms.
+
+## Optional
+
+- [Examples](https://statline.dev/examples/): Reproducible synthetic examples.
+- [Changelog](https://statline.dev/changelog/): Release history.
+- [GitHub](https://github.com/StatLineInc/StatLine): Product source repository.
+- [PyPI](https://pypi.org/project/statline/): Python package.

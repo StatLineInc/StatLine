@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import threading
 from collections.abc import Generator
@@ -12,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from statline.core import json_codec
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/serve.py"
 spec = importlib.util.spec_from_file_location("statline_portal_local", SCRIPT)
@@ -43,11 +43,11 @@ def fake_gateway(cors: bool = True) -> Generator[str, None, None]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             if self.path == "/v4/health":
-                payload = {"ok": True, "version": "4.0.0rc7"}
+                payload = {"ok": True, "version": "4.0.0rc8"}
             elif self.path == "/openapi.json":
                 payload = {
                     "openapi": "3.1.0",
-                    "info": {"title": "StatLine", "version": "4.0.0rc7"},
+                    "info": {"title": "StatLine", "version": "4.0.0rc8"},
                     "paths": {},
                 }
             else:
@@ -58,7 +58,7 @@ def fake_gateway(cors: bool = True) -> Generator[str, None, None]:
                 self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps(payload).encode("utf-8"))
+            self.wfile.write(json_codec.dumps(payload))
 
         def do_OPTIONS(self) -> None:
             self.send_response(200)

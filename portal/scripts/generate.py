@@ -8,7 +8,6 @@ import csv
 import hashlib
 import inspect
 import io
-import json
 import os
 import pathlib
 import re
@@ -24,6 +23,7 @@ else:
     import tomli as tomllib
 
 import yaml
+from pydantic_core import from_json, to_json
 from source_contract import source_fingerprint
 
 PORTAL = pathlib.Path(__file__).resolve().parents[1]
@@ -31,7 +31,9 @@ PORTAL = pathlib.Path(__file__).resolve().parents[1]
 
 def write_json(path: pathlib.Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    encoded = to_json(value, indent=2, ensure_ascii=True, inf_nan_mode="constants")
+    from_json(encoded, allow_inf_nan=False)  # Preserve the generator strict numeric policy.
+    path.write_text(encoded.decode("utf-8") + "\n", encoding="utf-8")
 
 
 def sha256(path: pathlib.Path) -> str:
@@ -350,7 +352,12 @@ def generate(source: pathlib.Path, output: pathlib.Path) -> None:
                 'curl "$STATLINE_API_URL' + paths["score_v4"] + '" ' + chr(92),
                 '  -H "Authorization: Bearer $STATLINE_API_KEY" ' + chr(92),
                 '  -H "Content-Type: application/json" ' + chr(92),
-                "  -d " + shlex.quote(json.dumps(first["api_request"], indent=2)),
+                "  -d "
+                + shlex.quote(
+                    to_json(
+                        first["api_request"], indent=2, ensure_ascii=True, inf_nan_mode="null"
+                    ).decode("utf-8")
+                ),
             ]
         )
         readme = (source / "README.md").read_text(encoding="utf-8")

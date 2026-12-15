@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import base64
-import json
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import HTTPException
+from statline.core import json_codec
 from statline.gateway.auth import service
 from statline.gateway.auth.types import Principal
 
@@ -18,7 +18,7 @@ def test_base64_hash_and_canonical_json_helpers() -> None:
     assert "=" not in encoded
     assert service._b64u_decode(encoded) == raw
     assert service._sha256_hex("hello") == service._sha256_hex(b"hello")
-    assert service._json_canon({"b": 2, "a": 1}) == b'{"a":1,"b":2}'
+    assert service.json_canon({"b": 2, "a": 1}) == b'{"a":1,"b":2}'
 
 
 def test_generate_load_and_sign_device_keypair() -> None:
@@ -109,7 +109,7 @@ def test_regtoken_validation_rejects_bad_forms(monkeypatch: pytest.MonkeyPatch) 
         "exp": None,
         "kid": "kid",
     }
-    raw = service._b64u_encode(service._json_canon(payload))
+    raw = service._b64u_encode(service.json_canon(payload))
     bad_signature = service._b64u_encode(b"0" * 64)
     with pytest.raises(HTTPException) as invalid_signature:
         service.verify_regtoken(f"reg_{raw}.{bad_signature}")
@@ -129,7 +129,7 @@ def test_regtoken_expiry_is_checked_before_signature(monkeypatch: pytest.MonkeyP
         "exp": 1,
         "kid": "kid",
     }
-    raw = service._b64u_encode(json.dumps(payload).encode())
+    raw = service._b64u_encode(json_codec.dumps(payload))
     signature = service._b64u_encode(b"0" * 64)
     with pytest.raises(HTTPException) as expired:
         service.verify_regtoken(f"reg_{raw}.{signature}")

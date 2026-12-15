@@ -1,4 +1,4 @@
-"""rc7 dependency and version-source regression coverage."""
+"""rc8 dependency and version-source regression coverage."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import httpx2
 import pytest
 import statline
 from statline import _version
+from statline.core import json_codec
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -16,14 +17,17 @@ else:
     import tomli as tomllib
 
 
-def test_rc7_bundles_httpx2_as_a_base_dependency() -> None:
+def test_rc8_dev0_bundles_httpx2_as_a_base_dependency() -> None:
     source = Path(__file__).resolve().parents[1]
     project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert "httpx2>=2.0,<3.0" in project["dependencies"]
     assert hasattr(httpx2, "Client")
+    assert "pydantic-core>=2.50.5,<3.0" in project["dependencies"]
+    assert not any(req.lower().startswith("orjson") for req in project["dependencies"])
+    assert json_codec.loads(json_codec.dumps({"ok": True})) == {"ok": True}
 
 
-def test_rc7_source_version_is_consistent() -> None:
+def test_rc8_dev0_source_version_is_consistent() -> None:
     source = Path(__file__).resolve().parents[1]
     project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert _version.PACKAGE_VERSION == project["version"]

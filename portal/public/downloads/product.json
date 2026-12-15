@@ -1,6 +1,6 @@
 {
-  "engine_version": "4.0.0rc7",
-  "generated_at": "2026-12-12T09:55:59.306914+00:00",
+  "engine_version": "4.0.0rc8",
+  "generated_at": "2026-12-15T11:14:03.465995+00:00",
   "release_channels": {
     "stable": {
       "line": "v3",
@@ -8,14 +8,17 @@
       "href": "https://github.com/StatLineInc/StatLine/tree/main"
     },
     "preview": {
-      "version": "4.0.0rc7",
+      "version": "4.0.0rc8",
       "branch": "next",
       "href": "https://github.com/StatLineInc/StatLine/tree/next"
     }
   },
-  "requires_python": ">=3.10,<3.15",
-  "source_sha256": "0c1903353ddd9981f589316bf716bb152e95e8cefd4473a37fbbc5b5aee00dde",
+  "requires_python": ">=3.10,<3.16",
+  "source_sha256": "aa9352894b0181748c298e02655e0bf2c9cd9718f542cc2e3c96e6b57dc260bd",
   "release_highlights": [
+    "SFE has one strictly validated compiled execution engine, replacing both the recursive interpreter and the permissive compatibility evaluator. The AST-node limit is 256; all other default resource limits are unchanged.",
+    "Relate fuses variable and calculation plans, memoizes pure invariant calculations per event, and preserves ordered comparisons, accumulation and rounding.",
+    "Existing formulas that relied on silent unknown-name or invalid-arithmetic zero fallbacks must be corrected explicitly.",
     "The Gateway supports opt-in `response_format=\"compact\"`, moving equal context, weights and explanation configuration into `shared` without changing scored values. Legacy remains the default.",
     "Results preserve original `source_index` and an adapter identity `source_id` (PLAYER or TEAM for the synthetic sample models), including through raw and mapped filtering.",
     "Optional `output.show_explanation` traces actual normalized metrics, effective profile weights, raw contributions, midpoint-relative influences, transforms, limits and rounding. The portal uses these engine-produced explanations.",
@@ -39,7 +42,7 @@
   ],
   "openapi_version": "3.1.0",
   "operation_count": 36,
-  "schema_count": 21,
+  "schema_count": 22,
   "paths": {
     "api_index": "/",
     "health_v4": "/v4/health",
@@ -113,6 +116,15 @@
         "dataset": "SAMPLE/sample_teams.csv"
       },
       {
+        "key": "sample.test",
+        "title": "Synthetic Basketball Players",
+        "version": "4.0.0",
+        "aliases": [
+          "sample_test"
+        ],
+        "dataset": "sample/sample_players_100000.csv"
+      },
+      {
         "key": "urrl.players",
         "title": "United Rogue Rocket League - Players",
         "version": "1.0.0",
@@ -124,13 +136,13 @@
     ],
     "cache": {
       "generation": 1,
-      "hits": 27,
+      "hits": 29,
       "misses": 1,
-      "last_rebuild_ms": 23.979,
-      "adapters": 4,
-      "names": 13,
-      "specs": 4,
-      "compiled": 4
+      "last_rebuild_ms": 111.938,
+      "adapters": 5,
+      "names": 14,
+      "specs": 5,
+      "compiled": 5
     }
   },
   "dataset_catalog": {
@@ -145,6 +157,12 @@
         "path": "basketball/sample/data/teams/SAMPLE/sample_teams.csv",
         "adapters": [
           "sample.teams"
+        ]
+      },
+      {
+        "path": "basketball/sample_test/data/sample/sample_players_100000.csv",
+        "adapters": [
+          "sample.test"
         ]
       },
       {
@@ -309,15 +327,15 @@
   "source_documents": [
     {
       "path": "README.md",
-      "sha256": "ff345154a4d5fb3780176d09e2f20402b5c5c2059647ce71066f846571137ecf"
+      "sha256": "3327744e6c1886d0e4677c3022d9e6797fbbaa12f698de3f60085920f05fa315"
     },
     {
       "path": "statline/gateway/V4_API.md",
-      "sha256": "09c0b0aec51dd99c56c9f26e94f7ee21043a992c5360b8514a4650b80584e792"
+      "sha256": "20e9174263b19a18465355770aa95515578cb70cb02d4971e9f4cf334c2e12b6"
     },
     {
       "path": "ARCHITECTURE.md",
-      "sha256": "0eb20a21a7d363f19a0cd8fc82cdc34565da9564f508ce0d01ce6018b384da47"
+      "sha256": "c917d6551adadb924c14a8126915635a98a12df7468139d214152eb4fa5b82bd"
     }
   ]
 }

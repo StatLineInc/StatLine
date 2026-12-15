@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
+import statline.app.cli.main as cli_main
 from statline.app.cli.main import (
     _as_str_list,
     _ci_get_local,
@@ -32,7 +34,7 @@ from statline.app.cli.main import (
 
 def _approx(expected: float) -> object:
     """Typed float-only wrapper around pytest.approx for strict Pyright."""
-    return pytest.approx(expected)  # pyright: ignore[reportUnknownMemberType]
+    return pytest.approx(expected)
 
 
 @pytest.mark.parametrize(
@@ -92,7 +94,9 @@ def test_collapse_audit_handshake_and_duplicates() -> None:
     ("detail", "expected"),
     [
         ({"detail": " bad request "}, "bad request"),
-        ({"detail": {"reason": "nope"}}, '{"reason": "nope"}'),
+        ({"detail": {"reason": "nope"}}, '{"reason":"nope"}'),
+        ({"reason": "nope"}, '{"reason":"nope"}'),
+        ({"detail": {"reason": {1}}}, "{'detail': {'reason': {1}}}"),
         (["one", "two"], "one; two"),
         (
             {"detail": [{"loc": ["body", "rows"], "msg": "required", "type": "missing"}]},
@@ -283,3 +287,58 @@ def test_display_filters_cover_min_gp_lists_bare_and_equality() -> None:
     assert _passes_display_filters(row, {"ACTIVE": True})
     assert not _passes_display_filters(row, {"EMPTY": True})
     assert not _passes_display_filters(row, {"MISSING": "x"})
+
+
+def test_request_json_normalizes_backend_request_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    failure = cli_main._http_request_errors[0]("offline")
+
+    class BrokenClient:
+        def request(self, *args: object, **kwargs: object) -> object:
+            raise failure
+
+    monkeypatch.setattr(cli_main, "_shared_http_client", BrokenClient)
+    with pytest.raises(ConnectionError, match="offline") as caught:
+        cli_main.request_json("GET", "/v4/health")
+    assert caught.value.__cause__ is failure
+
+
+def test_request_json_preserves_unexpected_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    failure = RuntimeError("unexpected ConnectionError text")
+
+    class BrokenClient:
+        def request(self, *args: object, **kwargs: object) -> object:
+            raise failure
+
+    monkeypatch.setattr(cli_main, "_shared_http_client", BrokenClient)
+    with pytest.raises(RuntimeError, match="unexpected ConnectionError text") as caught:
+        cli_main.request_json("GET", "/v4/health")
+    assert caught.value is failure
+
+
+def test_adapter_list_falls_back_for_invalid_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    def invalid_response(path: str) -> dict[str, object]:
+        return {"adapters": None}
+
+    def local_names() -> list[str]:
+        return ["sample.players"]
+
+    def ignore_log(path: Path, message: str) -> None:
+        pass
+
+    monkeypatch.setattr(cli_main, "_online", True)
+    monkeypatch.setattr(cli_main, "_mode", "auto")
+    monkeypatch.setattr(cli_main, "_get_v3", invalid_response)
+    monkeypatch.setattr(cli_main, "_local_adapter_names", local_names)
+    monkeypatch.setattr(cli_main, "_log_note", ignore_log)
+    assert cli_main.api_list_adapters() == ["sample.players"]
+
+
+def test_adapter_list_propagates_unexpected_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken_get(path: str) -> object:
+        raise RuntimeError("unexpected failure")
+
+    monkeypatch.setattr(cli_main, "_online", True)
+    monkeypatch.setattr(cli_main, "_mode", "auto")
+    monkeypatch.setattr(cli_main, "_get_v3", broken_get)
+    with pytest.raises(RuntimeError, match="unexpected failure"):
+        cli_main.api_list_adapters()

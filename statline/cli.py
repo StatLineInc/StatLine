@@ -10,6 +10,7 @@ def main() -> None:
         import click
 
         from statline.app.cli.main import app
+        from statline.app.cli.types import SLAPIHttpError, SLAPIResponseError
     except ModuleNotFoundError as error:
         missing = (error.name or "").split(".", 1)[0]
 
@@ -28,6 +29,6 @@ def main() -> None:
         raise SystemExit(error.exit_code) from None
     except KeyboardInterrupt:
         raise SystemExit(130) from None
-    except Exception as error:  # noqa: BLE001 - CLI boundary converts failures to exit code 1
+    except (OSError, SLAPIHttpError, SLAPIResponseError) as error:
         print(f"Error: {error}", file=sys.stderr)
         raise SystemExit(1) from None

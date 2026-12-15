@@ -1,6 +1,6 @@
 # StatLine Contributor Assignment and License Agreement (CLA)
 
-**Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7**
+**Version 1.0 · Proposed for adoption with StatLine 4.0.0rc8**
 
 This agreement is between StatLine, Inc., an Indiana corporation (Company), and the individual or entity identified in the signed acceptance below (Contributor). It governs voluntary contributions submitted for acceptance into the official StatLine project after this agreement becomes effective between the parties. It does not govern independent use of the software.
 

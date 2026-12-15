@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import json
 import statistics
 import sys
 from pathlib import Path
@@ -15,6 +14,9 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from statline import load_dataset, score
+from statline.core import json_codec
+from statline.core.collection import scoring_run
+from statline.core.types.timing import StageTimes
 from statline.gateway.adapters.envelope import compact_results, expand_results
 from statline.gateway.http.models import ScoreIn
 from statline.gateway.http.routes_api import _score_request
@@ -24,10 +26,17 @@ def benchmark(adapter: str, dataset: str, repeats: int) -> dict[str, object]:
     rows = load_dataset(dataset)
     score(adapter, rows, mode="batch", weights="pri")
     scoring_ms: list[float] = []
+    gc_ms: list[float] = []
+    total_ms: list[float] = []
     for _ in range(repeats):
+        timing = StageTimes()
         started = perf_counter()
-        score(adapter, rows, mode="batch", weights="pri")
-        scoring_ms.append((perf_counter() - started) * 1000)
+        with scoring_run(timing):
+            scored = score(adapter, rows, mode="batch", weights="pri")
+            scoring_ms.append((perf_counter() - started) * 1000)
+        total_ms.append((perf_counter() - started) * 1000)
+        gc_ms.append(dict(timing.items)["gc_collect"])
+        del scored
     legacy = _score_request(ScoreIn(adapter=adapter, rows=rows, weights="pri"))
     compaction_ms: list[float] = []
     shared, results = compact_results(legacy["results"])
@@ -43,9 +52,7 @@ def benchmark(adapter: str, dataset: str, repeats: int) -> dict[str, object]:
         encoded = b""
         for _ in range(repeats):
             started = perf_counter()
-            encoded = json.dumps(
-                payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-            ).encode("utf-8")
+            encoded = json_codec.dumps(payload)
             encoding_ms.append((perf_counter() - started) * 1000)
         measures[name] = {
             "uncompressed_bytes": len(encoded),
@@ -57,6 +64,8 @@ def benchmark(adapter: str, dataset: str, repeats: int) -> dict[str, object]:
         "dataset": dataset,
         "row_count": len(rows),
         "median_local_map_and_scorer_ms": statistics.median(scoring_ms),
+        "median_gc_collect_ms": statistics.median(gc_ms),
+        "median_local_including_gc_ms": statistics.median(total_ms),
         "median_compaction_ms": statistics.median(compaction_ms),
         **measures,
         "uncompressed_reduction_percent": 100
@@ -82,7 +91,7 @@ def main() -> None:
             benchmark("sample.teams", "SAMPLE/sample_teams.csv", args.repeats),
         ],
     }
-    text = json.dumps(report, indent=2) + "\n"
+    text = json_codec.dumps(report, indent=2).decode("utf-8") + "\n"
     if args.output:
         args.output.write_text(text)
     print(text)

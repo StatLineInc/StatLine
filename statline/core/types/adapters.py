@@ -259,6 +259,13 @@ class CompiledEfficiency:
 
 
 @dataclass(frozen=True, slots=True)
+class MappingProgram:
+    metrics: tuple[CompiledMetric, ...]
+    efficiency: tuple[CompiledEfficiency, ...]
+    run: Callable[[dict[str, object]], dict[str, float]]
+
+
+@dataclass(frozen=True, slots=True)
 class CompiledAdapter:
     metadata: AdapterMetadata
     dimensions: Mapping[str, DimensionSpec]
@@ -277,6 +284,7 @@ class CompiledAdapter:
         default_factory=cast(Callable[[], Mapping[str, PairwiseSpec]], dict)
     )
     native_pairwise: NativePairwiseSpec | None = None
+    mapping_program: MappingProgram | None = dc_field(default=None, repr=False, compare=False)
 
     @property
     def key(self) -> str:

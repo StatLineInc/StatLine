@@ -24,7 +24,7 @@ Deprecated adapter schemas remain packaged for explicit local compatibility path
 
 Legacy `statline.slapi`, flat scoring/dataset modules, `statline.tui`, `statline.services`, and `statline.utils` are removed rather than forwarded. No compatibility shims are part of the rebase.
 
-## v4.0.0rc7 repository boundaries
+## v4.0.0rc8 repository boundaries
 
 The canonical StatLine repository is a true monorepo with three Python component paths:
 
@@ -39,3 +39,18 @@ The dependency graph is intentionally directional: Core must never import App or
 The StatLine repository owns release composition, public compatibility surfaces, packaging metadata, documentation, integration tests, and component synchronization. A normal `git clone` contains the complete source tree required to build StatLine.
 
 Local mirror synchronization is available through `scripts/sync-components.sh` or `scripts/sync-components.ps1`. Remote synchronization is the final CI job after a successful push build on `main` or `next`; it requires the `STATLINE_COMPONENT_SYNC_TOKEN` repository secret with write access to the three component repositories.
+
+## SFE and Relate execution ownership
+
+SFE owns the only formula execution implementation. `engine.py` validates and
+resolves operations; `_compiler.py` lowers validated expressions into compiler-owned
+CPython ASTs with an empty builtins namespace; `plan.py` owns immutable compiled
+plans and request-local pair memo state. Input normalization and efficiency
+denominator policy are scoring responsibilities, not alternate formula semantics.
+
+Relate evaluates ordered pairs in the existing input order. Invariants are lazily
+memoized at first use (constant/group, self, other, current pair, and narrowly
+proved mirrored equality). No reassociation, approximate math, early error
+evaluation, or reduction reordering is allowed. Custom mappings are evaluated
+without memoization. The compiler caches are bounded and independent of request
+results.

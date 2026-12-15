@@ -5,7 +5,6 @@ import base64
 import contextlib
 import csv
 import hashlib
-import json
 import os
 import platform
 import re
@@ -13,6 +12,7 @@ import secrets
 import subprocess
 import sys
 import time
+import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Generator, Iterable, Mapping
 
@@ -32,6 +32,7 @@ from urllib.parse import urlencode
 # ── third-party ───────────────────────────────────────────────────────────────
 import click  # Typer is built on Click
 import typer
+from yaml import YAMLError
 
 from statline import __version__ as version
 from statline.app import __release__
@@ -40,8 +41,10 @@ from statline.app.cli.types import (
     BannerFilter,
     CsvWriterProtocol,
     SLAPIHttpError,
+    SLAPIResponseError,
     YamlLikeProtocol,
 )
+from statline.core import json_codec
 from statline.core.adapters import load_adapter
 from statline.core.adapters.match import resolve_scoring_target
 from statline.core.datasets import dataset_root, list_datasets
@@ -58,18 +61,21 @@ STATLINE_VERSION = f"v{version.lstrip('v')}"
 
 # Avoid mypy "no-redef": import into distinct names, then pick one alias.
 _http: Any  # single module-like alias we treat as Any to keep linters quiet
+_http_request_errors: tuple[type[Exception], ...]
 try:
     import httpx2 as _httpx2
 
     _http = _httpx2
     _http_lib = "httpx2"
-except Exception:  # pragma: no cover
+    _http_request_errors = (_httpx2.RequestError, _httpx2.InvalidURL)
+except ImportError:  # pragma: no cover
     try:
-        import requests as _requests  # pyright: ignore[reportMissingModuleSource]
-    except Exception as _e:  # extremely defensive; shouldn't happen in prod
+        import requests as _requests
+    except ImportError as _e:
         raise RuntimeError("Neither httpx2 nor requests is available") from _e
     _http = _requests
     _http_lib = "requests"
+    _http_request_errors = (_requests.exceptions.RequestException,)
 
 _http_client: Any | None = None
 
@@ -283,7 +289,7 @@ def _log_note(path: Path, line: str) -> None:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
             f.write(line.rstrip() + "\n")
-    except Exception:
+    except (OSError, UnicodeError):
         # Logging must never crash the CLI.
         return
 
@@ -295,7 +301,7 @@ def _local_adapter_names() -> list[str]:
 
         names = _L()
         return [str(n) for n in names if str(n).strip()]
-    except Exception as e:
+    except (OSError, ValueError, TypeError, KeyError) as e:
         _log_note(BUG_NOTES, f"[local_adapter_names] error: {e!r}")
         # Keep deprecated adapters out of visible fallback surfaces.
         return ["sample.players"]
@@ -348,7 +354,7 @@ KEYS_DIR: Path = SECRETS_DIR / "keys"
 def _read_text(p: Path) -> str | None:
     try:
         return p.read_text(encoding="utf-8")
-    except Exception:
+    except (OSError, UnicodeError):
         return None
 
 
@@ -361,7 +367,7 @@ def _describe_device() -> str:
     try:
         did = (_read_text(DEVICEID_PATH) or "").strip()
         return f"{DEVICEID_PATH}: {'present' if did else 'empty'}"
-    except Exception as e:
+    except (OSError, UnicodeError) as e:
         return f"{DEVICEID_PATH}: error reading ({e!r})"
 
 
@@ -379,7 +385,7 @@ def _describe_apikey() -> str:
             return "STATLINE_API_KEY/SLAPI_API_KEY: present (portable bearer client)"
         k = (_read_text(APIKEY_PATH) or "").strip()
         return f"{APIKEY_PATH}: {'present' if k else 'empty'}"
-    except Exception as e:
+    except (OSError, UnicodeError) as e:
         return f"{APIKEY_PATH}: error reading ({e!r})"
 
 
@@ -418,7 +424,7 @@ def _has_apikey() -> bool:
 def _has_device_id() -> bool:
     try:
         return bool((_read_text(DEVICEID_PATH) or "").strip())
-    except Exception:
+    except (OSError, UnicodeError):
         return False
 
 
@@ -444,9 +450,10 @@ def _read_apikey() -> str:
 def _load_ed25519_private() -> Any:
     """Load the Ed25519 private key from DEVICEKEY_PATH (PEM)."""
     try:
+        from cryptography.exceptions import UnsupportedAlgorithm
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ed25519
-    except Exception as e:
+    except ImportError as e:
         raise typer.BadParameter(
             "Missing dependency: cryptography (required for v4 auth).\n"
             "Install with: pip install 'statline[gateway]'  (or)  pip install cryptography"
@@ -460,7 +467,7 @@ def _load_ed25519_private() -> Any:
     key_bytes = DEVICEKEY_PATH.read_bytes()
     try:
         priv = serialization.load_pem_private_key(key_bytes, password=None)
-    except Exception as e:
+    except (TypeError, ValueError, UnsupportedAlgorithm) as e:
         raise typer.BadParameter(f"Failed to read DEVICEKEY PEM: {e}") from e
 
     if not isinstance(priv, ed25519.Ed25519PrivateKey):
@@ -474,7 +481,7 @@ def ensure_device_keypair(*, force: bool = False) -> Any:
     try:
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ed25519
-    except Exception as e:
+    except ImportError as e:
         raise typer.BadParameter(
             "Missing dependency: cryptography (required for v4 auth).\n"
             "Install with: pip install 'statline[gateway]'  (or)  pip install cryptography"
@@ -571,57 +578,65 @@ def _headers(
     return h
 
 
-def _pretty_detail(detail: Any) -> str:
-    """
-    Normalize FastAPI/Pydantic-ish error shapes into something readable.
-    Handles:
-      - {"detail": "..."}
-      - {"detail": [{"loc":..., "msg":..., "type":...}, ...]}
-      - plain strings / lists
-    """
-    try:
-        if isinstance(detail, dict) and "detail" in detail:
-            d = detail["detail"]  # pyright: ignore[reportUnknownVariableType]
-        else:
-            d = detail  # pyright: ignore[reportUnknownVariableType]
+def _is_object_dict(value: object) -> TypeGuard[dict[object, object]]:
+    return isinstance(value, dict)
 
-        if isinstance(d, str):
-            return d.strip()
 
-        if isinstance(d, list):
-            # Pydantic validation errors often arrive as list[dict]
-            parts: list[str] = []
-            for it in d:  # pyright: ignore[reportUnknownVariableType]
-                if isinstance(it, dict):
-                    loc = it.get("loc")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-                    msg = it.get("msg")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-                    typ = it.get("type")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-                    loc_s = ""
-                    if isinstance(loc, (list, tuple)):
-                        loc_s = ".".join(str(x) for x in loc if str(x))  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-                    elif loc is not None:
-                        loc_s = str(loc)  # pyright: ignore[reportUnknownArgumentType]
-                    blob = " / ".join(
-                        [x for x in [loc_s, str(msg or "").strip(), str(typ or "").strip()] if x]  # pyright: ignore[reportUnknownArgumentType]
-                    )  # pyright: ignore[reportUnknownArgumentType]
-                    if blob:
-                        parts.append(blob)
-                else:
-                    s = str(it).strip()  # pyright: ignore[reportUnknownArgumentType]
-                    if s:
-                        parts.append(s)
-            return "; ".join(parts) if parts else str(d)  # pyright: ignore[reportUnknownArgumentType]
+def _pretty_detail(detail: object) -> str:
+    """Render structured API errors without hiding programming failures."""
+    d: object = detail
 
-        if isinstance(d, dict):
-            # sometimes "detail" is a dict
-            return json.dumps(d, ensure_ascii=False)
+    if _is_object_dict(detail):
+        d = detail.get("detail", detail)
 
-        return str(d)  # pyright: ignore[reportUnknownArgumentType]
-    except Exception:
+    if isinstance(d, str):
+        return d.strip()
+
+    if isinstance(d, list):
+        items = cast(list[object], d)
+        parts: list[str] = []
+
+        for item in items:
+            if _is_object_dict(item):
+                loc = item.get("loc")
+                msg = item.get("msg")
+                typ = item.get("type")
+
+                loc_s = ""
+
+                if isinstance(loc, (list, tuple)):
+                    location = cast(Iterable[object], loc)
+                    loc_s = ".".join(str(x) for x in location if str(x))
+                elif loc is not None:
+                    loc_s = str(loc)
+
+                blob = " / ".join(
+                    value
+                    for value in (
+                        loc_s,
+                        str(msg or "").strip(),
+                        str(typ or "").strip(),
+                    )
+                    if value
+                )
+
+                if blob:
+                    parts.append(blob)
+            else:
+                value = str(item).strip()
+
+                if value:
+                    parts.append(value)
+
+        return "; ".join(parts) if parts else str(items)
+
+    if _is_object_dict(d):
         try:
-            return str(detail)  # pyright: ignore[reportUnknownArgumentType]
-        except Exception:
-            return "unknown error"
+            return json_codec.dumps(d).decode("utf-8")
+        except (TypeError, ValueError):
+            return str(detail)
+
+    return str(d)
 
 
 _TS_KEY_RE = re.compile(
@@ -648,7 +663,7 @@ def _try_parse_iso(s: str) -> datetime | None:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         return dt
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -670,7 +685,7 @@ def _maybe_format_timestamp(key: str, value: Any) -> Any:
             try:
                 dt = datetime.fromtimestamp(v, tz=timezone.utc)
                 return _format_dt_local(dt)
-            except Exception:
+            except (ValueError, OverflowError, OSError):
                 return value
 
     if isinstance(value, str):
@@ -717,13 +732,7 @@ def _normalize_for_display(obj: Any) -> Any:
 
 def _dump_json_clean(obj: Any) -> str:
     cleaned = _normalize_for_display(obj)
-    return json.dumps(
-        cleaned,
-        ensure_ascii=False,
-        indent=2,
-        sort_keys=True,
-        default=str,  # last-resort for odd types
-    )
+    return json_codec.dumps(cleaned, fallback=str, indent=2, sort_keys=True).decode("utf-8")
 
 
 def echo_clean(obj: Any, *, pager: bool = True) -> None:
@@ -755,7 +764,7 @@ def render_apikeys_view(data: dict[str, Any]) -> None:
     rows = []
     for k in keys:
         rows.append(  # pyright: ignore[reportUnknownMemberType]
-            {  # pyright: ignore[reportUnknownMemberType]
+            {
                 "Prefix": k.get("prefix", "-"),
                 "Owner": k.get("owner", "-"),
                 "Org": k.get("org", "-"),
@@ -796,8 +805,8 @@ def _raise_for_status(resp: Any) -> None:
     if code is None or (200 <= code < 300):
         return
     try:
-        detail = resp.json()
-    except Exception:
+        detail = json_codec.loads(resp.content)
+    except ValueError:
         detail = getattr(resp, "text", "")
 
     # Make error messages actually useful.
@@ -835,11 +844,7 @@ def request_json(
     query = urlencode(params or {}, doseq=True) if params else ""
     target = f"{path}?{query}" if query else path
     url = f"{_slapi_url}{target}"
-    body = (
-        b""
-        if payload is None
-        else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    )
+    body = b"" if payload is None else json_codec.dumps(payload)
     headers = _headers(verb, target, body, extra=extra_headers, auth=_auth_for_path(path))
     timeout = 300.0 if verb == "POST" else 60.0
 
@@ -862,18 +867,16 @@ def request_json(
                 data=body or None,
                 timeout=timeout,
             )
-        _raise_for_status(response)
-        if verb == "DELETE" and not getattr(response, "content", b""):
-            return {}
-        try:
-            return response.json()
-        except Exception:
-            return {}
-    except Exception as exc:
-        text = repr(exc)
-        if "ConnectError" in text or "ConnectionError" in text or "Connection refused" in text:
-            raise ConnectionError(f"Connection failed to {url}: {exc}") from exc
-        raise
+    except _http_request_errors as exc:
+        raise ConnectionError(f"Request failed to {url}: {exc}") from exc
+
+    _raise_for_status(response)
+    if verb == "DELETE" and not getattr(response, "content", b""):
+        return {}
+    try:
+        return json_codec.loads(response.content)
+    except ValueError:
+        return {}
 
 
 # ── v4 request wrappers with local legacy-call translation ───────────────────
@@ -929,20 +932,31 @@ def _is_any_list(value: object) -> TypeGuard[list[Any]]:
     return isinstance(value, list)
 
 
-def _score_response_data(response: Any, *, one: bool, mapped: bool = False) -> Any:
-    if not isinstance(response, dict):
-        return response
+def _response_object(value: object, context: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise SLAPIResponseError(f"{context}: expected a JSON object")
+    return cast(dict[str, Any], value)
 
-    typed_response = cast(dict[str, Any], response)
-    raw_values: object = typed_response.get("mapped" if mapped else "results", [])
 
-    if not _is_any_list(raw_values):
-        return {} if one else []
+def _response_items(value: object, context: str) -> list[Any]:
+    if not _is_any_list(value):
+        raise SLAPIResponseError(f"{context}: expected a JSON array")
+    return value
 
-    values: list[Any] = raw_values
-    shared = typed_response.get("shared")
-    if not mapped and isinstance(shared, Mapping):
-        values = [{**shared, **value} if isinstance(value, Mapping) else value for value in values]
+
+def score_response_data(response: Any, *, one: bool, mapped: bool = False) -> Any:
+    document = _response_object(response, "score response")
+    field = "mapped" if mapped else "results"
+    values = _response_items(document.get(field), f"score {field}")
+    if any(not isinstance(row, dict) for row in values):
+        raise SLAPIResponseError(f"score {field}: expected an array of objects")
+    count = document.get("mapped_count" if mapped else "scored_count")
+    if (count is not None and count != len(values)) or (one and len(values) > 1):
+        raise SLAPIResponseError(f"score {field}: inconsistent row count")
+    shared = document.get("shared")
+    if not mapped and shared is not None:
+        shared = _response_object(shared, "score shared")
+        values = [{**shared, **value} for value in values]
 
     if one:
         return values[0] if values else {}
@@ -1066,7 +1080,7 @@ def _post_v3(path_v3: str, payload: Any, *, params: dict[str, Any] | None = None
         if body.get("weights") is None and legacy_weights is not None:
             body["weights"] = legacy_weights
         response = request_json("POST", "/v4/score", body)
-        return _score_response_data(response, one=one, mapped=mapped)
+        return score_response_data(response, one=one, mapped=mapped)
 
     translated = _translate_v4_path(path_v3)
     if path_v3.startswith("/v3/mod/apikeys/") and path_v3.endswith("/access"):
@@ -1093,7 +1107,7 @@ def _tcp_probe(base_url: str, timeout: float = 1.5) -> bool:
 
         with socket.create_connection((host, port), timeout=timeout):
             return True
-    except Exception:
+    except OSError:
         return False
 
 
@@ -1156,17 +1170,17 @@ def _print_mode_banner(*, reachable: bool, authed: bool, url: str, mode: Mode) -
 def api_list_datasets() -> list[dict[str, str]]:
     """Read the packaged dataset catalog from GET /v4/datasets."""
     try:
-        data = _get_v3("/v3/datasets")
-        ds = data.get("datasets", [])
+        data = _response_object(_get_v3("/v3/datasets"), "datasets")
+        ds: object = data.get("datasets")
         out: list[dict[str, str]] = []
 
-        if isinstance(ds, list):
-            for name in ds:  # pyright: ignore[reportUnknownVariableType]
-                s = str(name).strip()  # pyright: ignore[reportUnknownArgumentType]
+        if _is_any_list(ds):
+            for name in ds:
+                s = str(name).strip()
                 if s:
                     out.append({"name": s, "path": s})
         return out
-    except Exception:
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError):
         return []
 
 
@@ -1221,7 +1235,7 @@ try:
 
     yaml_mod = cast(YamlLikeProtocol, _yaml_import)
     _yaml_loader = getattr(_yaml_import, "CSafeLoader", getattr(_yaml_import, "SafeLoader", None))
-except Exception:
+except ImportError:
     yaml_mod = None
     _yaml_loader = None
 
@@ -1356,7 +1370,7 @@ def _extract_profile_score(res: Mapping[str, Any], profile: str) -> int | None:
     if p.upper() == "PRI":
         try:
             return int(res.get("pri", 0))
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return 0
 
     def _as_int(x: object, default: int = 0) -> int:
@@ -1375,14 +1389,14 @@ def _extract_profile_score(res: Mapping[str, Any], profile: str) -> int | None:
     if slug in res:
         try:
             return _as_int(res.get(slug))
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return None
 
     scores = res.get("scores")
     if isinstance(scores, Mapping) and p in scores:
         try:
             return _as_int(scores.get(p))  # pyright: ignore[reportUnknownArgumentType, reportUnknownMemberType]
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return None
 
     return None
@@ -1460,12 +1474,12 @@ def _format_cell(key: str, v: Any) -> str:
     if key == "pri_raw":
         try:
             return f"{float(v):.4f}"
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return str(v)
     if key == "percentile":
         try:
             return f"{float(v):.1f}"
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return str(v)
     return str(v)
 
@@ -1491,10 +1505,10 @@ def _render_audit_pages(rows: list[dict[str, Any]], *, per_page: int = 50) -> st
     rows = _collapse_audit_rows(rows)
 
     # Group
-    groups = _group_audit(rows)  # pyright: ignore[reportUnknownVariableType]
+    groups = _group_audit(rows)
 
     # Stable ordering: org, subject, device, newest first in each group
-    ordered_keys = sorted(groups.keys(), key=lambda k: (str(k[0]), str(k[1]), str(k[2])))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType, reportUnknownVariableType]
+    ordered_keys = sorted(groups.keys(), key=lambda k: (str(k[0]), str(k[1]), str(k[2])))
 
     parts: list[str] = []
     cols = [
@@ -1506,7 +1520,7 @@ def _render_audit_pages(rows: list[dict[str, Any]], *, per_page: int = 50) -> st
         "id",
     ]  # keep tight; subject/org/device go in header
 
-    for org, sub, dev in ordered_keys:  # pyright: ignore[reportUnknownVariableType]
+    for org, sub, dev in ordered_keys:
         g = groups[(org, sub, dev)]
 
         # newest first if ts is sortable string; if not, keep as-is
@@ -1596,7 +1610,7 @@ def api_adapter_traits(adapter: str) -> dict[str, Any]:
                 if v:
                     out[k] = v
             return out
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError):
             return {}
 
     def _try_get(path: str) -> dict[str, Any] | None:
@@ -1604,7 +1618,7 @@ def api_adapter_traits(adapter: str) -> dict[str, Any]:
             d = _get_v3(path)
             if isinstance(d, dict):
                 return cast(dict[str, Any], d)
-        except Exception:
+        except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError):
             return None
         return None
 
@@ -1662,10 +1676,10 @@ def _parse_kv_items(items: list[str]) -> dict[str, Any]:
             else:
                 try:
                     out[k] = int(v)
-                except Exception:
+                except (TypeError, ValueError, OverflowError):
                     try:
                         out[k] = float(v)
-                    except Exception:
+                    except (TypeError, ValueError, OverflowError):
                         out[k] = v
     return out
 
@@ -1678,7 +1692,7 @@ def _to_float_or_none(v: Any) -> float | None:
         if not s:
             return None
         return float(s)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -1749,17 +1763,17 @@ def api_adapter_metric_keys(adapter: str) -> list[str]:
                         out.append(ks)
 
             return out
-        except Exception as e:
+        except (OSError, ValueError, TypeError, KeyError) as e:
             _log_note(BUG_NOTES, f"[api_adapter_metric_keys local] {adapter}: {e!r}")
             return []
 
     try:
-        data = _get_v3(f"/v3/adapter/{adapter}/metric-keys")
-        items = data.get("keys", [])
+        data = _response_object(_get_v3(f"/v3/adapter/{adapter}/metric-keys"), "metric keys")
+        items = _response_items(data.get("keys", []), "metric keys")
         return [
             str(x).strip() for x in items if isinstance(x, (str, int, float)) and str(x).strip()
         ]
-    except Exception:
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError):
         return []
 
 
@@ -1767,19 +1781,19 @@ def api_adapter_weight_presets(adapter: str) -> list[str]:
     if not _online or _mode == "local":
         try:
             adp = load_adapter(adapter)
-            w = getattr(adp, "weights", None)
-            if isinstance(w, dict):
-                return sorted(str(k) for k in w)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-        except Exception as e:
+            w: object = getattr(adp, "weights", None)
+            if _is_object_dict(w):
+                return sorted(str(k) for k in w)
+        except (OSError, ValueError, TypeError, KeyError) as e:
             _log_note(BUG_NOTES, f"[api_adapter_weight_presets local] {adapter}: {e!r}")
             return []
 
     try:
-        data = _get_v3(f"/v3/adapter/{adapter}/weights")
-        w = data.get("weights") or {}  # pyright: ignore[reportUnknownVariableType]
-        if isinstance(w, dict):
-            return sorted([str(k) for k in w])  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    except Exception:
+        data = _response_object(_get_v3(f"/v3/adapter/{adapter}/weights"), "weights")
+        w = data.get("weights")
+        if _is_object_dict(w):
+            return sorted(str(k) for k in w)
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError):
         return []
     return []
 
@@ -1810,36 +1824,21 @@ def _local_fallback_score_batch(
     filters: dict[str, Any] | None,
     timing: StageTimes | None = None,
     output: dict[str, Any] | None = None,
+    *,
+    per_row: bool = False,
 ) -> Rows:
-    # Local core scoring currently doesn't take "filters" at the CLI layer;
-    # we pass through if calculator supports it via kwargs (best-effort).
     adp = load_adapter(adapter)
-    w = _resolve_local_weights(adp, weights_override)
-
-    try:
-        res = score_rows_from_raw(  # pyright: ignore[reportUnknownVariableType]
-            rows,
-            adp,
-            weights_override=w,
-            context=context,
-            caps_override=caps_override,
-            timing=timing,
-            filters=filters,
-            output=output,
-        )
-    except TypeError:
-        # Older core versions: no filters kwarg
-        res = score_rows_from_raw(
-            rows,
-            adp,
-            weights_override=w,
-            context=context,
-            caps_override=caps_override,
-            timing=timing,
-            output=output,
-        )
-
-    return res
+    return score_rows_from_raw(
+        rows,
+        adp,
+        weights_override=_resolve_local_weights(adp, weights_override),
+        context=context,
+        caps_override=caps_override,
+        timing=timing,
+        filters=filters,
+        output=output,
+        per_row=per_row,
+    )
 
 
 def _local_fallback_score_row(
@@ -1862,7 +1861,7 @@ def _local_fallback_score_row(
         timing,
         output,
     )
-    return res[0] if res else {"pri": 99, "pri_raw": 1.0, "context_used": "local-fallback"}
+    return res[0] if res else {}
 
 
 def api_list_adapters() -> list[str]:
@@ -1870,8 +1869,8 @@ def api_list_adapters() -> list[str]:
         return _local_adapter_names()
 
     try:
-        data = _get_v3("/v3/adapters")
-        adapters = data.get("adapters", [])
+        data = _response_object(_get_v3("/v3/adapters"), "adapters")
+        adapters = _response_items(data.get("adapters", []), "adapters")
         out = [str(x) for x in adapters if str(x).strip()]
         if out:
             return out
@@ -1890,9 +1889,9 @@ def api_list_adapters() -> list[str]:
         _log_note(BUG_NOTES, f"[connect-fail] {_slapi_url} :: {e}")
         _fallback_banner("SLAPI became unavailable for this request")
         return _local_adapter_names()
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[api_list_adapters] unexpected: {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[api_list_adapters] failed: {e!r}")
+        _fallback_banner("SLAPI request failed")
         return _local_adapter_names()
 
 
@@ -1925,7 +1924,8 @@ def api_score_batch(
             data = _post_v3("/v3/score/batch", payload)
         if isinstance(data, list):
             return cast(Rows, data)
-        return cast(Rows, data.get("results", []))
+        result = _response_object(data, "score response")
+        return cast(Rows, _response_items(result.get("results", []), "score results"))
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[score-batch auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
@@ -1938,9 +1938,9 @@ def api_score_batch(
         return _local_fallback_score_batch(
             adapter, rows, weights_override, context, caps_override, filters, timing, output
         )
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[score-batch unexpected] {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[score-batch failed] {e!r}")
+        _fallback_banner("SLAPI request failed")
         return _local_fallback_score_batch(
             adapter, rows, weights_override, context, caps_override, filters, timing, output
         )
@@ -1969,7 +1969,7 @@ def api_score_row(
     }
     try:
         data = _post_v3("/v3/score/row", payload)
-        return cast(Row, data)
+        return _response_object(data, "score row")
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[score-row auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
@@ -1982,9 +1982,9 @@ def api_score_row(
         return _local_fallback_score_row(
             adapter, row, weights_override, context, caps_override, filters
         )
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[score-row unexpected] {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[score-row failed] {e!r}")
+        _fallback_banner("SLAPI request failed")
         return _local_fallback_score_row(
             adapter, row, weights_override, context, caps_override, filters
         )
@@ -2010,11 +2010,11 @@ def api_calc_pri_single(
                 "filters": filters,
             }
             data = _post_v3("/v3/pri/row", payload)
-            return cast(Row, data)
+            return _response_object(data, "score row")
 
         payload2 = {"adapter": adapter, "row": row, "weights": weights_override}
         data2 = _post_v3("/v3/calc/pri", payload2)
-        return cast(Row, data2)
+        return _response_object(data2, "score row")
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[calc-pri auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
@@ -2023,9 +2023,9 @@ def api_calc_pri_single(
         _log_note(BUG_NOTES, f"[calc-pri connect] {_slapi_url} :: {e}")
         _fallback_banner("SLAPI became unavailable for this request")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[calc-pri unexpected] {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[calc-pri failed] {e!r}")
+        _fallback_banner("SLAPI request failed")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
 
 
@@ -2049,7 +2049,7 @@ def api_pri_row(
     }
     try:
         data = _post_v3("/v3/pri/row", payload)
-        return cast(Row, data)
+        return _response_object(data, "score row")
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[pri-row auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
@@ -2058,9 +2058,9 @@ def api_pri_row(
         _log_note(BUG_NOTES, f"[pri-row connect] {_slapi_url} :: {e}")
         _fallback_banner("SLAPI became unavailable for this request")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[pri-row unexpected] {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[pri-row failed] {e!r}")
+        _fallback_banner("SLAPI request failed")
         return _local_fallback_score_row(adapter, row, weights_override, None, None, filters)
 
 
@@ -2080,17 +2080,21 @@ def api_pri_batch(
     caps = (caps_mode or "batch").strip().lower()
     caps = "clamps" if caps == "clamps" else "batch"
 
-    if not _online or _mode == "local":
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
+    def local_score() -> Rows:
         return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
+            adapter,
+            rows,
+            weights_override,
+            None,
+            None,
+            filters,
+            timing,
+            output,
+            per_row=caps == "clamps",
         )
+
+    if not _online or _mode == "local":
+        return local_score()
 
     payload = {
         "adapter": adapter,
@@ -2104,46 +2108,20 @@ def api_pri_batch(
             data = _post_v3("/v3/pri/batch", payload, params={"caps_mode": caps})
         if isinstance(data, list):
             return cast(Rows, data)
-        return cast(Rows, data.get("results", []))
+        result = _response_object(data, "score response")
+        return cast(Rows, _response_items(result.get("results", []), "score results"))
     except PermissionError as e:
         _log_note(BUG_NOTES, f"[pri-batch auth] {_describe_auth_state()} :: {e}")
         _fallback_banner("SLAPI rejected authentication")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
+        return local_score()
     except ConnectionError as e:
         _log_note(BUG_NOTES, f"[pri-batch connect] {_slapi_url} :: {e}")
         _fallback_banner("SLAPI became unavailable for this request")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
-    except Exception as e:
-        _log_note(BUG_NOTES, f"[pri-batch unexpected] {e!r}")
-        _fallback_banner("SLAPI request failed unexpectedly")
-        if caps == "clamps":
-            return [
-                _local_fallback_score_row(
-                    adapter, r, weights_override, None, None, filters, timing, output
-                )
-                for r in rows
-            ]
-        return _local_fallback_score_batch(
-            adapter, rows, weights_override, None, None, filters, timing, output
-        )
+        return local_score()
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        _log_note(BUG_NOTES, f"[pri-batch failed] {e!r}")
+        _fallback_banner("SLAPI request failed")
+        return local_score()
 
 
 # ── root options & helpers ────────────────────────────────────────────────────
@@ -2152,12 +2130,14 @@ def api_pri_batch(
 def _resolve_timing(ctx: typer.Context, local: bool | None) -> bool:
     if local is not None:
         return local
-    try:
-        root = ctx.find_root()
-        if root.obj and "timing" in root.obj:
-            return bool(root.obj["timing"])
-    except Exception:
-        return STATLINE_DEBUG_TIMING
+    root = ctx.find_root()
+    settings: object = root.obj
+
+    if isinstance(settings, Mapping):
+        options = cast(Mapping[str, object], settings)
+
+        if "timing" in options:
+            return bool(options["timing"])
     return STATLINE_DEBUG_TIMING
 
 
@@ -2278,14 +2258,14 @@ def _root(
         try:
             _get_v3("/v3/health")
             _reachable = True
-        except Exception as e:
+        except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
             _log_note(BUG_NOTES, f"[startup-health] {e!r}")
 
     if _reachable and _has_apikey():
         try:
             _get_v3("/v3/auth/whoami")
             authed = True
-        except Exception as e:
+        except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
             _log_note(BUG_NOTES, f"[startup-whoami] {e!r}")
 
     _online = bool(_reachable and authed)
@@ -2360,7 +2340,7 @@ def auth_status() -> None:
             me = _get_v3("/v3/auth/whoami")
             typer.secho("\nPrincipal", bold=True)
             echo_clean_auto(me)
-        except Exception as e:
+        except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
             typer.secho(f"\nwhoami failed: {e}", fg=typer.colors.YELLOW)
 
 
@@ -2737,8 +2717,9 @@ def admin_interactive() -> None:
                 idx = int(raw) - 1
                 if 0 <= idx < len(options):
                     return options[idx]
-            if raw in options:
-                return raw
+            for option in options:
+                if raw == option:
+                    return option
             typer.secho("  Invalid selection.", fg=typer.colors.RED)
 
     def show(x: Any) -> None:
@@ -2753,8 +2734,8 @@ def admin_interactive() -> None:
             typer.secho(f"Connection error: {e}", fg=typer.colors.RED, bold=True)
         except typer.BadParameter as e:
             typer.secho(f"Bad request: {e}", fg=typer.colors.RED, bold=True)
-        except Exception as e:
-            typer.secho(f"Unexpected error: {e!r}", fg=typer.colors.RED, bold=True)
+        except (SLAPIHttpError, SLAPIResponseError) as e:
+            typer.secho(f"SLAPI error: {e}", fg=typer.colors.RED, bold=True)
         return None
 
     while True:
@@ -2949,8 +2930,8 @@ def adapters_list() -> None:
     try:
         for name in sorted(api_list_adapters()):
             typer.echo(name)
-    except Exception as e:
-        raise typer.BadParameter(f"Failed to list adapters ({_slapi_url}): {e}")
+    except (OSError, typer.BadParameter, SLAPIHttpError, SLAPIResponseError) as e:
+        raise typer.BadParameter(f"Failed to list adapters ({_slapi_url}): {e}") from e
 
 
 @app.command("interactive", hidden=True)
@@ -2980,8 +2961,9 @@ def interactive(
                 idx = int(raw) - 1
                 if 0 <= idx < len(options):
                     return options[idx]
-            if raw in options:
-                return raw
+            for option in options:
+                if raw == option:
+                    return option
             typer.secho("  Invalid selection.", fg=typer.colors.RED)
 
     def prompt_filters(adapter_key: str) -> dict[str, Any] | None:
@@ -3047,7 +3029,7 @@ def interactive(
         mk = api_adapter_metric_keys(adapter_key)
         typer.echo(f"metric_keys: {', '.join(mk) if mk else '(none)'}")
         if filters:
-            typer.echo(f"filters: {json.dumps(filters, ensure_ascii=False)}")
+            typer.echo(f"filters: {json_codec.dumps(filters).decode('utf-8')}")
         else:
             typer.echo("filters: (none / not declared by adapter)")
         return
@@ -3481,7 +3463,7 @@ def score(
     def _num(v: Any) -> float:
         try:
             return float(v)
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             return 0.0
 
     def _sort_val(r: Row) -> float:
@@ -3571,20 +3553,20 @@ def score(
 
     if fmt_lower in {"json", "jsonl"}:
         if fmt_lower == "jsonl":
-            lines = []
+            lines: list[str] = []
             for row in view:
                 payload = {k: row.get(k, None) for k in out_fields if k in row}
-                lines.append(json.dumps(payload, ensure_ascii=False))  # pyright: ignore[reportUnknownMemberType]
-            _write_out_text("\n".join(lines) + ("\n" if lines else ""))  # pyright: ignore[reportUnknownArgumentType]
+                lines.append(json_codec.dumps(payload).decode("utf-8"))
+            _write_out_text("\n".join(lines) + ("\n" if lines else ""))
             _mark_timing_emitted(ctx)
             _emit_timing(stage_times)
             return
 
         payload_list = [{k: row.get(k, None) for k in out_fields if k in row} for row in view]
         if pretty:
-            _write_out_text(json.dumps(payload_list, ensure_ascii=False, indent=2) + "\n")
+            _write_out_text(json_codec.dumps(payload_list, indent=2).decode("utf-8") + "\n")
         else:
-            _write_out_text(json.dumps(payload_list, ensure_ascii=False) + "\n")
+            _write_out_text(json_codec.dumps(payload_list).decode("utf-8") + "\n")
         _mark_timing_emitted(ctx)
         _emit_timing(stage_times)
         return
@@ -3647,17 +3629,15 @@ def _print_payload(data: Any, *, fmt: str = "json", pretty: bool = True) -> None
     fmt_l = (fmt or "json").lower()
     if fmt_l == "json":
         if pretty:
-            typer.echo(json.dumps(_normalize_for_display(data), ensure_ascii=False, indent=2))
+            typer.echo(json_codec.dumps(_normalize_for_display(data), indent=2).decode("utf-8"))
         else:
-            typer.echo(
-                json.dumps(_normalize_for_display(data), ensure_ascii=False, separators=(",", ":"))
-            )
+            typer.echo(json_codec.dumps(_normalize_for_display(data)).decode("utf-8"))
     elif fmt_l == "jsonl":
         if isinstance(data, list):
             for row in data:  # pyright: ignore[reportUnknownVariableType]
-                typer.echo(json.dumps(_normalize_for_display(row), ensure_ascii=False))
+                typer.echo(json_codec.dumps(_normalize_for_display(row)).decode("utf-8"))
         else:
-            typer.echo(json.dumps(_normalize_for_display(data), ensure_ascii=False))
+            typer.echo(json_codec.dumps(_normalize_for_display(data)).decode("utf-8"))
     else:
         echo_clean_auto(data)
 
@@ -3667,11 +3647,11 @@ def _read_jsonish_arg(value: str | None, *, default: Any = None, name: str = "va
         return default
     s = value.strip()
     try:
-        return json.loads(s)
-    except Exception:
+        return json_codec.loads(s)
+    except ValueError:
         try:
             return _yaml_load_text(s)
-        except Exception as e:
+        except (typer.BadParameter, YAMLError) as e:
             raise typer.BadParameter(f"Could not parse {name} as JSON/YAML: {e}") from e
 
 
@@ -3680,7 +3660,7 @@ def _read_jsonish_file(path: Path | None, *, default: Any = None, name: str = "f
         return default
     try:
         return _yaml_load_text(path.read_text(encoding="utf-8"))
-    except Exception as e:
+    except (OSError, UnicodeError, typer.BadParameter, YAMLError) as e:
         raise typer.BadParameter(f"Could not read {name} {path}: {e}") from e
 
 
@@ -3732,7 +3712,7 @@ def _expr_identifiers(expr: Any) -> list[str]:
     """Return variable-like identifiers referenced by a safe adapter expression."""
     try:
         tree = ast.parse(str(expr), mode="eval")
-    except Exception:
+    except (SyntaxError, ValueError):
         return []
 
     called: set[str] = set()
@@ -3866,16 +3846,20 @@ def _wire_format_to_path(path: Path, data: Any, *, fmt: str, include_headers: bo
     fmt_l = (fmt or "json").lower()
     if fmt_l == "json":
         path.write_text(
-            json.dumps(_normalize_for_display(data), ensure_ascii=False, indent=2) + "\n",
+            json_codec.dumps(_normalize_for_display(data), indent=2).decode("utf-8") + "\n",
             encoding="utf-8",
         )
         return
     if fmt_l == "jsonl":
-        rows = data if isinstance(data, list) else [data]  # pyright: ignore[reportUnknownVariableType]
+        jsonl_rows = cast(list[object], data) if isinstance(data, list) else [data]
+
         path.write_text(
-            "".join(json.dumps(_normalize_for_display(r), ensure_ascii=False) + "\n" for r in rows),  # pyright: ignore[reportUnknownVariableType]
+            "".join(
+                json_codec.dumps(_normalize_for_display(row)).decode("utf-8") + "\n"
+                for row in jsonl_rows
+            ),
             encoding="utf-8",
-        )  # pyright: ignore[reportUnknownVariableType]
+        )
         return
     if fmt_l == "csv":
         rows = data if isinstance(data, list) else [data]  # pyright: ignore[reportUnknownVariableType]
@@ -3925,16 +3909,15 @@ def adapter_cache_info_cmd() -> None:
     # Cache counters are numeric, not timestamps; bypass the generic CLI's
     # legacy datetime guesser (which interprets `hits` as matching `ts`).
     typer.echo(
-        json.dumps(
+        json_codec.dumps(
             {
                 "adapters": adapter_cache_info(),
                 "formula": {
                     "compiled_expressions": str(engine.compile.cache_info()),
                 },
             },
-            ensure_ascii=False,
             indent=2,
-        )
+        ).decode("utf-8")
     )
 
 
@@ -4119,7 +4102,7 @@ def adapter_sniff_cmd(
             rows = list(_read_rows(file))
             if rows:
                 header_list.extend(str(k) for k in rows[0])
-        except Exception:
+        except (OSError, UnicodeError, csv.Error, typer.BadParameter, YAMLError):
             from statline.gateway.storage.csv import peek_headers
 
             header_list.extend(peek_headers(file))
@@ -4144,7 +4127,7 @@ def adapter_sniff_cmd(
                 all_set = {str(h).strip().lower() for h in all_headers if str(h).strip()}
                 if (any_set and (any_set & hset)) or (all_set and all_set.issubset(hset)):
                     matches.append(str(getattr(adp, "key", name)))
-            except Exception as error:
+            except (OSError, ValueError, TypeError, KeyError) as error:
                 _log_note(BUG_NOTES, f"[adapter_sniff local] {name}: {error!r}")
         data = {"adapters": _as_str_list(matches), "headers": header_list}
     _print_payload(data)
@@ -4406,7 +4389,7 @@ def serve_cmd(
 
     try:
         import uvicorn
-    except Exception as e:
+    except ImportError as e:
         raise typer.BadParameter(
             "SLAPI serving requires uvicorn. Install with: pip install 'statline[gateway]'"
         ) from e
@@ -4600,12 +4583,11 @@ def cache_metrics_cmd(
     ensure_banner()
     from statline.gateway.storage.cache import get_metrics_for_entity, get_metrics_for_scope
 
-    data: Any = (
-        get_metrics_for_entity(scope, fuzzy_key) if fuzzy_key else get_metrics_for_scope(scope)
-    )
-    if isinstance(data, list) and limit:
-        data = data[:limit]  # pyright: ignore[reportUnknownVariableType]
-    _print_payload(data)
+    if fuzzy_key:
+        _print_payload(get_metrics_for_entity(scope, fuzzy_key))
+    else:
+        rows = get_metrics_for_scope(scope)
+        _print_payload(rows[:limit] if limit else rows)
 
 
 @cache_app.command("metric-keys")
@@ -4654,8 +4636,8 @@ def storage_csv_write_cmd(
     data = _read_jsonish_file(input_path, default=[], name="input")
     if isinstance(data, Mapping):
         rows = [cast(Mapping[str, Any], data)]
-    elif isinstance(data, list):
-        rows = [cast(Mapping[str, Any], x) for x in data if isinstance(x, Mapping)]  # pyright: ignore[reportUnknownVariableType]
+    elif _is_any_list(data):
+        rows = [cast(Mapping[str, Any], x) for x in data if isinstance(x, Mapping)]
     else:
         raise typer.BadParameter("input must be an object or list of objects.")
     count, used_fields = write_csv_rows(
@@ -4765,7 +4747,7 @@ def statpack_inspect_cmd(
     ensure_banner()
     from statline.core.statpacks import inspect_statpack
 
-    typer.echo(json.dumps(inspect_statpack(pack), ensure_ascii=False, indent=2))
+    typer.echo(json_codec.dumps(inspect_statpack(pack), indent=2).decode("utf-8"))
 
 
 @statpack_app.command("deploy")
@@ -4864,7 +4846,13 @@ def statpack_run_cmd(
     exit_code = 1
     try:
         exit_code = execute_statpack(pack, forwarded, inherit_secrets=inherit_secrets)
-    except Exception as error:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        zipfile.BadZipFile,
+        subprocess.SubprocessError,
+    ) as error:
         typer.secho(f"Error: {error}", fg=typer.colors.RED, err=True)
     finally:
         if pause:

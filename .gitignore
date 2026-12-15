@@ -95,14 +95,16 @@ Thumbs.db
 desktop.ini
 
 .idea/
-.vscode/
+
+# VS Code — exclude local settings, retain shared recommendations
+.vscode/*
+!.vscode/extensions.json
 
 *.swp
 *.swo
 *~
 
 # Visual Studio / Windows tooling
-
 .vs/
 *.user
 *.suo

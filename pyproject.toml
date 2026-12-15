@@ -4,10 +4,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "statline"
-version = "4.0.0rc7"
+version = "4.0.0rc8"
 description = "An adapter-driven analytics and scoring framework for statistical evaluation, performance modeling, and competitive ranking."
 readme = "README.md"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.10,<3.16"
 license = "LicenseRef-SIUL-O-1.0"
 license-files = ["LICENSE", "LICENSE-LEGACY-AGPL.md", "NOTICE.md", "statline/**/LICENSE", "statline/**/LICENSE-LEGACY-AGPL.md", "statline/**/NOTICE.md"]
 authors = [{ name = "StatLine, Inc." }]
@@ -49,6 +49,7 @@ classifiers = [
 
 dependencies = [
   "httpx2>=2.0,<3.0",
+  "pydantic-core>=2.50.5,<3.0",
   "pyyaml>=6.0,<7.0",
   "rich>=13.0,<15.0",
   'tomli>=2.0.1,<3.0; python_version<"3.11"',
@@ -177,7 +178,7 @@ gateway = 1
 # `statline.gateway...` / SLAPI launcher should similarly explain:
 #   pip install "statline[gateway]"
 #
-# rc7 can move entry-point ownership into independently published
+# rc8 can move entry-point ownership into independently published
 # component distributions.
 # -------------------------------------------------------------------
 
@@ -199,11 +200,26 @@ Legal = "https://github.com/StatLineInc/StatLine/tree/main/legal"
 line-length = 100
 target-version = "py310"
 src = ["statline", "scripts", "tests"]
+
 respect-gitignore = true
 force-exclude = true
+unsafe-fixes = false
 
 [tool.ruff.lint]
-extend-select = ["I"]
+extend-select = [
+  "I",       # Import organization
+  "TID251",  # Banned imports
+  "BLE001",  # Blind exception handling
+  "TRY004",  # Incorrect exception types
+  "PGH003",  # Blanket type-checking suppressions
+  "PGH004",  # Blanket Ruff suppressions
+  "RUF100",  # Unused suppression comments
+]
+
+ignore = []
+extend-ignore = []
+per-file-ignores = {}
+extend-per-file-ignores = {}
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [
@@ -211,9 +227,6 @@ extend-immutable-calls = [
   "typer.Argument",
   "typer.Option",
 ]
-
-[tool.ruff.lint.per-file-ignores]
-"statline/app/cli/main.py" = ["BLE001"]
 
 [tool.mypy]
 python_version = "3.10"
@@ -239,6 +252,9 @@ pythonVersion = "3.10"
 typeCheckingMode = "strict"
 stubPath = "typings"
 reportMissingTypeStubs = "none"
+enableTypeIgnoreComments = false
+reportUnnecessaryCast = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
 
 exclude = [
   ".venv",
@@ -292,6 +308,8 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+fail_under = 53
+precision = 2
 
 # ===================================================================
 # Hatch build configuration

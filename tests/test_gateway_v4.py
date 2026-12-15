@@ -55,7 +55,8 @@ def test_gateway_score_profiles_are_explicit_and_lean() -> None:
 def test_score_route_is_async_and_origin_exposes_server_timing() -> None:
     assert inspect.iscoroutinefunction(score)
 
-    with TestClient(app) as client:
+    client: TestClient = TestClient(app)
+    with client:
         response = client.get("/v4/health")
 
     assert response.status_code == 200

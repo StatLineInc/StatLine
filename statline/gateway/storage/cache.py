@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from statline.gateway.storage.sqlite import get_conn
-from statline.gateway.storage.types import ScopeConfig
+from statline.gateway.storage.types import ScopeConfig, ScopeSyncError
 
 
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -193,7 +193,7 @@ def refresh_all_scopes(
     for scope in iterate_scopes():
         try:
             results[scope] = sync_scope_if_stale(scope, ttl_sec=ttl_sec, force=force)
-        except Exception:  # noqa: BLE001 - refresh failures are isolated per scope
+        except (OSError, sqlite3.Error, ScopeSyncError):
             results[scope] = -1
     return results
 
@@ -297,6 +297,7 @@ def get_distinct_metric_keys(scope: str) -> list[str]:
 
 __all__ = [
     "DEFAULT_SHEETS_TTL_SEC",
+    "ScopeSyncError",
     "get_distinct_metric_keys",
     "get_entities_for_scope",
     "get_metrics_for_entity",

@@ -12,7 +12,8 @@ from typing import (
 )
 
 # Reuse the exact legacy numeric semantics without depending on re-exports.
-from statline.core.formula._compat import _finite as _finite_num
+from statline.core.collection import managed_scoring
+from statline.core.numeric import finite as _finite_num
 from statline.core.types.adapters import FilterSpec, ScoreProfileSpec  # typed schema
 
 from .explain import explain_row, explanation_context
@@ -53,23 +54,6 @@ def _ctx_get(ctx: Mapping[str, Mapping[str, float]], k: str) -> tuple[float, flo
     leader = _to_float(info.get("leader", 1.0), 1.0)
     floor = _to_float(info.get("floor", 0.0), 0.0)
     return leader, floor
-
-
-def _norm01_from_ctx(v: Any, leader: float, floor: float, invert: bool) -> float:
-    x = _to_float(v, 0.0)
-    a = float(leader)
-    b = float(floor)
-
-    if invert:
-        # best is leader (low), worst is floor (high)
-        denom = max(1e-12, b - a)
-        t = (b - x) / denom
-    else:
-        # best is leader (high), worst is floor (low)
-        denom = max(1e-12, a - b)
-        t = (x - b) / denom
-
-    return clamp01(t)
 
 
 def _context_from_clamps(adapter: Any, invert_map: dict[str, bool]) -> dict[str, dict[str, float]]:
@@ -308,10 +292,7 @@ def _ci_get(row: Mapping[str, Any], key: str) -> Any:
         return row.get(key)
     lk = str(key).lower()
     for k in row:
-        try:
-            candidate = str(k).lower()
-        except Exception:  # noqa: BLE001 - malformed custom mapping keys are ignored
-            candidate = None
+        candidate = str(k).lower()
         if candidate == lk:
             return row.get(k)
     return None
@@ -557,7 +538,7 @@ def _passes_dimension_filters(
     dim_filters_any = filters.get("dimensions")
     dim_filters: dict[str, Any] = (
         dict(dim_filters_any) if isinstance(dim_filters_any, Mapping) else {}  # pyright: ignore[reportUnknownArgumentType]
-    )  # pyright: ignore[reportUnknownArgumentType]
+    )
 
     # also accept dimension keys at the top-level
     for dk in dims_any:  # pyright: ignore[reportUnknownVariableType]
@@ -616,7 +597,7 @@ def passes_mapped_filters(
     )
 
 
-def passes_raw_filters(  # pyright: ignore[reportUnusedFunction]
+def passes_raw_filters(
     raw: Mapping[str, Any],
     filters: dict[str, Any] | None,
     *,
@@ -696,6 +677,7 @@ def calculate_pri(
 ) -> list[PRIResult]: ...
 
 
+@managed_scoring
 def calculate_pri(
     rows_or_row: Mapping[str, Any] | Iterable[Mapping[str, Any]],
     adapter: Any,
@@ -987,10 +969,22 @@ def _calculate_pri_batch_mapped(
             unit_w_by_profile[name] = normalize_weights(pm)
 
     with T.stage("score_rows") if T else nullcontext():
-        bucket_keys = list((getattr(adapter, "buckets", {}) or {}).keys()) if show_buckets else []
-        normalization_plan = [
-            (key, *_ctx_get(ctx, key), invert_map.get(key, False)) for key in metric_keys
-        ]
+        normalization_plan: list[tuple[str, float, float, bool]] = []
+        for key in metric_keys:
+            leader, floor = _ctx_get(ctx, key)
+            invert = invert_map.get(key, False)
+            span = max(1e-12, floor - leader if invert else leader - floor)
+            normalization_plan.append((key, floor, span, invert))
+
+        # Preserve declared bucket order and the original metric summation order.
+        bucket_members: dict[str, list[str]] = {}
+        if show_buckets:
+            bucket_members = {b: [] for b in (getattr(adapter, "buckets", {}) or {})}
+            for key in metric_keys:
+                bucket = metric_to_bucket.get(key)
+                if bucket and bucket in bucket_members and key in pri_scored_metrics:
+                    bucket_members[bucket].append(key)
+            bucket_members = {b: keys for b, keys in bucket_members.items() if keys}
 
         # First pass: compute components once, then raw01 per profile
         tmp_rows: list[dict[str, Any]] = []
@@ -1026,33 +1020,19 @@ def _calculate_pri_batch_mapped(
                 raise KeyError(f"Mapped row missing required metrics: {head}{tail}")
 
             # Components are independent of which weights profile is used
-            for key, leader, floor, invert in normalization_plan:
-                comps[key] = _norm01_from_ctx(r.get(key, 0.0), leader, floor, invert)
+            for key, floor, span, invert in normalization_plan:
+                value = _to_float(r[key])
+                comps[key] = clamp01(((floor - value) if invert else (value - floor)) / span)
 
             if show_explanation:
                 explained_components.append(comps)
 
-            # Bucket scores: preserve legacy behavior (based on PRIMARY-scored metrics only)
             bucket_scores: dict[str, float] = {}
-            if show_buckets:
-                bucket_scores = {b: 0.0 for b in bucket_keys}
-                bucket_counts: dict[str, int] = {b: 0 for b in bucket_keys}
-
-                for mk, nv in comps.items():
-                    if mk not in pri_scored_metrics:
-                        continue
-                    b = metric_to_bucket.get(mk)
-                    if not b or b not in bucket_scores:
-                        continue
-                    bucket_scores[b] += float(nv)
-                    bucket_counts[b] += 1
-
-                for b in list(bucket_scores):
-                    c = bucket_counts.get(b, 0)
-                    if c > 0:
-                        bucket_scores[b] /= c
-                    else:
-                        bucket_scores.pop(b, None)
+            for bucket_name, members in bucket_members.items():
+                bucket_total = 0.0
+                for member in members:
+                    bucket_total += comps[member]
+                bucket_scores[bucket_name] = bucket_total / len(members)
 
             # Compute raw01 per profile
             is_unscoreable = _to_float(r.get("scoreable", 1.0), 1.0) <= 0.0 or (
@@ -1105,6 +1085,9 @@ def _calculate_pri_batch_mapped(
 
             pct01_by_profile[pname] = pct_values
 
+        flattened = [
+            (name, slug) for name in selected_profiles if (slug := _slug_profile_key(name)) != "pri"
+        ]
         # Final pass: build output items
         out_list: list[dict[str, Any]] = []
         for idx, payload in enumerate(tmp_rows):
@@ -1113,8 +1096,8 @@ def _calculate_pri_batch_mapped(
             scores: dict[str, int] = {}
             unrounded_scores: dict[str, float] = {}
             for name, prof in selected_profiles.items():
-                raw01 = raw01_by_profile.get(name, [0.0])[idx]
-                pct01 = pct01_by_profile.get(name, [0.5])[idx]
+                raw01 = raw01_by_profile[name][idx]
+                pct01 = pct01_by_profile[name][idx]
                 sval = _score_from_profile(prof, raw01=raw01, pct01=pct01)
                 scores[name] = round(sval)
                 if show_explanation:
@@ -1129,11 +1112,9 @@ def _calculate_pri_batch_mapped(
             item["pri"] = primary_score
 
             # Full map + flattened fields
-            item["scores"] = dict(scores)
-            for name, sval in scores.items():
-                slug = _slug_profile_key(name)
-                if slug != "pri":
-                    item[slug] = sval
+            item["scores"] = scores
+            for name, slug in flattened:
+                item[slug] = scores[name]
 
             if show_explanation:
                 item["explanation_context"] = run_explanation

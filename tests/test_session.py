@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Literal
 
+import httpx2
 import pytest
 from statline.app.session import StatLineSession
 
@@ -209,7 +210,7 @@ def test_start_reports_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def broken_request(*args: object, **kwargs: object) -> object:
         _ = args, kwargs
-        raise RuntimeError("offline")
+        raise httpx2.ConnectError("offline")
 
     monkeypatch.setattr(session, "_request_json", broken_request)
     try:
@@ -256,3 +257,21 @@ def test_run_cli_inherits_session_mode_and_suppresses_repeated_banner(
         assert kwargs["prog_name"] == "statline"
     finally:
         close_session(session)
+
+
+def test_start_propagates_unexpected_runtime_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = make_session(mode="remote")
+
+    async def broken_request(*args: object, **kwargs: object) -> object:
+        _ = args, kwargs
+        raise RuntimeError("unexpected internal failure")
+
+    monkeypatch.setattr(session, "_request_json", broken_request)
+
+    try:
+        with pytest.raises(RuntimeError, match="unexpected internal failure"):
+            run(session.start())
+    finally:
+        run(session.close())

@@ -3,6 +3,9 @@ import { EngineDemo } from "@/components/statline/engine-demo";
 import { Playground } from "@/components/statline/playground";
 import { CodeBlock } from "@/components/statline/code-block";
 import product from "@/data/product.json";
+import { ProductStructuredData } from "@/components/statline/structured-data";
+
+export const metadata = { alternates: { canonical: "https://statline.dev/" } };
 
 const ways = [
   { name: "Local", tag: "YOUR MACHINE. YOUR WORKFLOW.", title: "Run StatLine yourself.", copy: "A CLI when you want a command. StatLine OS when you want to stay in the flow. Your files, on your terms.", code: "statline score --adapter sample.players", icon: Terminal, href: "/product/local", color: "mint" },
@@ -12,7 +15,7 @@ const ways = [
 const builds = [["Leaderboards", BarChart3], ["Bots", Bot], ["Award models", Trophy], ["Broadcast data", Radio], ["Reports", FileText], ["Data pipelines", Database], ["Research", FlaskConical], ["Internal tools", Wrench]] as const;
 
 export default function HomePage() {
-  return <main id="main-content">
+  return <main id="main-content"><ProductStructuredData/>
     <section className="hero-section"><div className="hero-glow"/><div className="container hero"><div className="hero-copy"><p className="eyebrow"><span className="tiny-line"/>PUBLIC-SOURCE SCORING INFRASTRUCTURE</p><h1>Make raw data<br/>easier to <span>understand.</span></h1><p className="hero-description">Data takes a lot of inference to understand.<br/>We make it easier.</p><p className="hero-detail">Reusable adapters. Configurable profiles. Explainable results. One scoring engine, wherever you need it.</p><div className="hero-actions"><a className="btn primary" href="/playground">Try for yourself<ArrowRight size={17}/></a><a className="btn subtle" href="/get-started">Get your organization set up<ArrowUpRight size={16}/></a></div><a className="hero-docs" href="/docs">Read the docs<ArrowRight size={14}/></a><div className="hero-meta"><span><GitBranch size={14}/>Public source</span><span>Python 3.10–3.14</span><a href="https://pypi.org/project/statline/" target="_blank" rel="noreferrer">On PyPI<ArrowUpRight size={12}/></a></div></div><EngineDemo/></div></section>
     <div className="adoption-strip"><div className="container adoption-inner"><div><span className="eyebrow">SYNTHETIC DATA. REAL ENGINE.</span><p>Explore reproducible scoring without third-party data.</p></div><a href="/examples">Explore the examples<ArrowUpRight size={17}/></a></div></div>
     <section className="section-pad container" id="ways-in"><div className="section-heading"><div><p className="eyebrow">THERE'S MORE THAN ONE WAY IN</p><h2>One scorer.<br/>Three ways to use it.</h2></div><p>Whether you want a tool, a library, or a service, you're working with the same StatLine scoring model.</p></div><div className="way-grid">{ways.map(({ icon: Icon, ...way }, i) => <a className={"way-card accent-" + way.color} href={way.href} key={way.name}><div className="way-top"><span className="way-icon"><Icon size={23}/></span><span className="mono small muted">0{i + 1}</span></div><p className="eyebrow">{way.tag}</p><h3>{way.name}</h3><h4>{way.title}</h4><p>{way.copy}</p><code>{way.code}</code><span className="card-link">Explore {way.name}<ArrowRight size={17}/></span></a>)}</div></section>

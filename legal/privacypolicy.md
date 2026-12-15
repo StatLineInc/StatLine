@@ -1,6 +1,6 @@
 # StatLine Privacy Policy
 
-## Version 1.0 · Proposed for adoption with StatLine 4.0.0rc7
+## Version 1.0
 
 StatLine, Inc. ("StatLine," "we," "us"), an Indiana corporation, explains here how personal information is handled in the official StatLine website, hosted Gateway/API, organization services, support and related business operations (Services). Contact: [support@statline.dev](mailto:support@statline.dev). This policy does not govern independent operators or their deployments, and does not replace an applicable software license or a separately executed data-processing agreement.
 

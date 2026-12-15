@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from statline.core.collection import managed_scoring
 from statline.core.formula import FormulaError, get_formula_engine
 from statline.core.relate.errors import PairwiseError
 from statline.core.relate.sources import load_pairwise_rows
@@ -66,6 +67,7 @@ def _id(row: Mapping[str, object], field: str, source: str, index: int) -> str:
     return str(value)
 
 
+@managed_scoring
 def score_native_pairwise(
     spec: NativePairwiseSpec,
     a: Sequence[Mapping[str, Any]],
@@ -95,24 +97,23 @@ def score_native_pairwise(
         active.append((identity, row, prev[identity]))
     engine = get_formula_engine()
     try:
-        pair_plan = engine.compile_variables(spec.pair)
+        pair_plan = engine.compile_pairwise(spec.pair)
         result_plan = engine.compile_variables(spec.result)
     except FormulaError as error:
         raise PairwiseError(f"Invalid formula: {error}") from error
     output: list[dict[str, object]] = []
     count = len(active)
-    for self_id, self_new, self_old in active:
+    snapshots: list[dict[str, object]] = [
+        {"new": current, "old": prior} for _, current, prior in active
+    ]
+    session = pair_plan.session(snapshots)
+    for left_index, (self_id, _, _) in enumerate(active):
         total = 0.0
-        for other_id, other_new, other_old in active:
+        for right_index, (other_id, _, _) in enumerate(active):
             if self_id == other_id:
                 continue
-            scope: dict[str, object] = {
-                "self": {"new": self_new, "old": self_old},
-                "other": {"new": other_new, "old": other_old},
-                "count": count,
-            }
             try:
-                partial = pair_plan(scope)
+                partial = session.evaluate(left_index, right_index)
             except FormulaError as error:
                 raise PairwiseError(
                     f"pair formula: self={self_id!r}, other={other_id!r}: {error}"
@@ -129,8 +130,8 @@ def score_native_pairwise(
             total += float(delta)  # match JS += traversal order, not math.fsum
             if not math.isfinite(total):
                 raise PairwiseError("Pairwise sum became non-finite")
-        scope = {
-            "self": {"new": self_new, "old": self_old},
+        scope: dict[str, object] = {
+            "self": snapshots[left_index],
             "pairwise": {"total": total},
             "count": count,
         }

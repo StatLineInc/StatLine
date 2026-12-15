@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass  # pyright: ignore[reportUnusedImport]
+from dataclasses import dataclass
 from typing import Any, Literal
 
 ParamKind = Literal["text", "number", "boolean", "path", "choice", "multi"]

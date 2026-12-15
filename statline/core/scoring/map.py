@@ -4,7 +4,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, cast
 
-from statline.core.adapters.compile import build_dataset_context
+from statline.core.adapters.compile import build_dataset_context, try_map_plain_raw
+from statline.core.collection import managed_scoring
+from statline.core.types.adapters import CompiledAdapter
 from statline.core.types.scoring import AdapterProtocol
 from statline.core.types.timing import StageTimes
 
@@ -62,21 +64,59 @@ def _map_with_resolved_runtime(
     *,
     dataset_context: Mapping[str, object],
 ) -> dict[str, Any]:
+    if type(adapter) is CompiledAdapter and sanity is None:
+        try:
+            result = try_map_plain_raw(
+                adapter,
+                raw_metrics,
+                dataset_context=dataset_context,
+            )
+        except SyntaxError as se:
+            _report_mapping_syntax_error(
+                adapter,
+                se,
+                _sanitize_numeric_metrics(raw_metrics),
+            )
+            raise
+
+        if result is not None:
+            return result
+
     numeric_metrics = _sanitize_numeric_metrics(raw_metrics)
+
     try:
-        mapped = dict(mapper(numeric_metrics, dataset_context=dataset_context))
+        mapped = dict(
+            mapper(
+                numeric_metrics,
+                dataset_context=dataset_context,
+            )
+        )
+
         if sanity is not None:
             sanity(mapped)
+
         return mapped
+
     except SyntaxError as se:
-        print("\n=== Mapping Syntax Error ===")
-        print(f"Error: {se}")
-        print("Raw metrics (sanitized):", numeric_metrics)
-        eval_expr = getattr(adapter, "eval_expr", None)
-        if eval_expr:
-            print("Eval expression:", eval_expr)
-        print("============================\n")
+        _report_mapping_syntax_error(adapter, se, numeric_metrics)
         raise
+
+
+def _report_mapping_syntax_error(
+    adapter: AdapterProtocol,
+    error: SyntaxError,
+    numeric_metrics: Mapping[str, Any],
+) -> None:
+    print("\n=== Mapping Syntax Error ===")
+    print(f"Error: {error}")
+    print("Raw metrics (sanitized):", numeric_metrics)
+
+    eval_expr = getattr(adapter, "eval_expr", None)
+
+    if eval_expr:
+        print("Eval expression:", eval_expr)
+
+    print("============================\n")
 
 
 def safe_map_raw(
@@ -107,17 +147,28 @@ def safe_map_raw(
 
 
 def safe_map_batch(
-    adapter: AdapterProtocol, raw_rows: Iterable[Mapping[str, Any]]
+    adapter: AdapterProtocol,
+    raw_rows: Iterable[Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Map a raw batch with one shared, precomputed dataset aggregate context."""
-    rows = list(raw_rows)
+    """Map a raw batch with one shared dataset aggregate context."""
+    return _map_materialized_batch(adapter, list(raw_rows))
+
+
+def _map_materialized_batch(
+    adapter: AdapterProtocol,
+    rows: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Map an existing row snapshot without copying its outer container."""
     mapper = _get_mapper(adapter)
+
     sanity_any = getattr(adapter, "sanity", None)
     sanity = cast(Callable[[dict[str, Any]], Any], sanity_any) if callable(sanity_any) else None
+
     dataset_context = build_dataset_context(
         rows,
         requirements=_get_dataset_requirements(adapter),
     )
+
     return [
         _map_with_resolved_runtime(
             adapter,
@@ -130,6 +181,7 @@ def safe_map_batch(
     ]
 
 
+@managed_scoring
 def score_rows_from_raw(
     raw_rows: Iterable[Mapping[str, Any]],
     adapter: AdapterProtocol,
@@ -143,6 +195,7 @@ def score_rows_from_raw(
     caps_override: dict[str, float] | None = None,
     timing: StageTimes | None = None,
     filters: dict[str, Any] | None = None,
+    per_row: bool = False,
 ) -> list[dict[str, Any]]:
     """
     Convenience API: raw rows -> adapter mapping -> canonical PRI scoring.
@@ -153,13 +206,30 @@ def score_rows_from_raw(
 
     if timing:
         with timing.stage("map_raw"):
-            mapped_rows = safe_map_batch(adapter, raw_list)
+            mapped_rows = _map_materialized_batch(adapter, raw_list)
     else:
-        mapped_rows = safe_map_batch(adapter, raw_list)
+        mapped_rows = _map_materialized_batch(adapter, raw_list)
 
     if filters:
         mapped_rows = [
             r for r in mapped_rows if _passes_mapped_filters(r, filters, adapter=adapter)
+        ]
+    if per_row:
+        # Match gateway caps_mode=row while retaining the batch dataset context.
+        return [
+            calculate_pri(
+                row,
+                adapter=adapter,
+                weights_override=weights_override,
+                weights=weights,
+                penalties_override=penalties_override,
+                output=output,
+                profiles=profiles,
+                context=context,
+                caps_override=caps_override,
+                timing=timing,
+            )
+            for row in mapped_rows
         ]
     return calculate_pri(
         mapped_rows,

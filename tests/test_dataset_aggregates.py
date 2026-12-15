@@ -8,7 +8,7 @@ from statline.core.adapters.compile import compile_expr as _compile_expr
 
 def _approx(expected: float) -> object:
     """Typed float-only wrapper around pytest.approx for strict Pyright."""
-    return pytest.approx(expected)  # pyright: ignore[reportUnknownMemberType]
+    return pytest.approx(expected)
 
 
 def test_dataset_aggregates_accept_any_header_case_insensitively() -> None:

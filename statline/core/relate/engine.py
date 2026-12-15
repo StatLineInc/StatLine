@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
+from statline.core.collection import managed_scoring
 from statline.core.formula import FormulaError, get_formula_engine
 from statline.core.relate.errors import PairwiseError
 from statline.core.types.adapters import (
@@ -71,6 +72,7 @@ def _aggregate(operation: str, values: list[float], normalized: bool) -> float:
     return result
 
 
+@managed_scoring
 def score_pairwise(
     adapter: AdapterSpec | CompiledAdapter,
     *,
@@ -100,8 +102,7 @@ def score_pairwise(
 
     engine = get_formula_engine()
     try:
-        plan_vars = engine.compile_variables(spec.variables)
-        plan_pair = engine.compile_variables(spec.calculate)
+        plan_pair = engine.compile_pairwise(spec.variables, spec.calculate)
         plan_out = engine.compile_variables(spec.output)
     except FormulaError as exc:
         raise PairwiseError(f"pairwise.{name}: {exc}") from exc
@@ -144,21 +145,19 @@ def score_pairwise(
         ids = [entity_id for entity_id, _, _ in members]
         if len(ids) != len(set(ids)):
             raise PairwiseError(f"Duplicate entity within event group {group_id!r}")
-        for entity_id, prior, current in members:
-            left = {"old": prior, "new": current}
+        snapshots: list[dict[str, object]] = [
+            {"old": prior, "new": current} for _, prior, current in members
+        ]
+        session = plan_pair.session(snapshots)
+        for left_index, (entity_id, _, _) in enumerate(members):
+            left = snapshots[left_index]
             calculations: dict[str, list[float]] = {key: [] for key in spec.calculate}
             traces: list[dict[str, object]] = []
-            for opponent_id, other_prior, other_current in members:
+            for right_index, (opponent_id, _, _) in enumerate(members):
                 if entity_id == opponent_id:
                     continue
-                scope: dict[str, object] = {
-                    "self": left,
-                    "other": {"old": other_prior, "new": other_current},
-                    "count": count,
-                }
                 try:
-                    scope.update(plan_vars(scope))
-                    pair_results = plan_pair(scope)
+                    pair_results = session.evaluate(left_index, right_index)
                 except FormulaError as exc:
                     raise PairwiseError(
                         f"pairwise.{name}: group={group_id!r}, self={entity_id!r}, "
@@ -176,7 +175,7 @@ def score_pairwise(
                     calculations[str(rule["field"])],
                     bool(rule["normalize"]),
                 )
-            scope = {"self": left, "count": count, **reductions}
+            scope: dict[str, object] = {"self": left, "count": count, **reductions}
             try:
                 values = plan_out(scope)
             except FormulaError as exc:
