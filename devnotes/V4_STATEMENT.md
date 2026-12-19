@@ -28,7 +28,7 @@ With the release of `v4.0.0rc8`, we are expanding the Abstract Syntax Tree (AST)
 
 We are also evaluating a reduction of the maximum expression length from 2,048 to 512 characters to better align the expression length budget with existing AST constraints, encourage modular adapter development, and support efficient adapter production.
 
-| Expression Constraint | rc8 | V4 Release |
+| Expression Constraint | rc7 | V4 Release |
 | --- | ---: | ---: |
 | AST node limit | 128 | 256 |
 | AST depth limit | 24 | 24 |
