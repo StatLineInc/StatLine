@@ -1,6 +1,6 @@
 {
   "engine_version": "4.0.0rc8",
-  "generated_at": "2026-12-15T11:14:03.465995+00:00",
+  "generated_at": "2026-12-18T03:26:20.893502+00:00",
   "release_channels": {
     "stable": {
       "line": "v3",
@@ -14,7 +14,7 @@
     }
   },
   "requires_python": ">=3.10,<3.16",
-  "source_sha256": "aa9352894b0181748c298e02655e0bf2c9cd9718f542cc2e3c96e6b57dc260bd",
+  "source_sha256": "f707c0ed30a4092594a004c048ecee68e0612481e08a7ba41bdbe0ef04164975",
   "release_highlights": [
     "SFE has one strictly validated compiled execution engine, replacing both the recursive interpreter and the permissive compatibility evaluator. The AST-node limit is 256; all other default resource limits are unchanged.",
     "Relate fuses variable and calculation plans, memoizes pure invariant calculations per event, and preserves ordered comparisons, accumulation and rounding.",
@@ -138,7 +138,7 @@
       "generation": 1,
       "hits": 29,
       "misses": 1,
-      "last_rebuild_ms": 111.938,
+      "last_rebuild_ms": 137.466,
       "adapters": 5,
       "names": 14,
       "specs": 5,
@@ -331,7 +331,7 @@
     },
     {
       "path": "statline/gateway/V4_API.md",
-      "sha256": "20e9174263b19a18465355770aa95515578cb70cb02d4971e9f4cf334c2e12b6"
+      "sha256": "f15651a3c1183bc5289bf79b04c3c94cfbdc9e1838b9ecc4390138e3bf6efd45"
     },
     {
       "path": "ARCHITECTURE.md",

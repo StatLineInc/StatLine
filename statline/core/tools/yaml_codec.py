@@ -23,7 +23,7 @@ def safe_dump(data: Any, **options: Any) -> str:
     """Serialize YAML with the matching safe dumper (and consistent defaults)."""
     encoded = cast(
         object,
-        yaml.dump(data, Dumper=SAFE_DUMPER, **options),  # pyright: ignore[reportUnknownMemberType]
+        yaml.dump(data, Dumper=SAFE_DUMPER, **options),
     )
     if not isinstance(encoded, str):
         raise TypeError("Safe YAML dumper did not return a string")

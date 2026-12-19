@@ -32,6 +32,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
   "Topic :: Scientific/Engineering :: Information Analysis",
@@ -50,8 +51,8 @@ classifiers = [
 dependencies = [
   "httpx2>=2.0,<3.0",
   "pydantic-core>=2.50.5,<3.0",
-  "pyyaml>=6.0,<7.0",
-  "rich>=13.0,<15.0",
+  "pyyaml>=6.0.5,<7.0",
+  "rich>=13.0,<16.0",
   'tomli>=2.0.1,<3.0; python_version<"3.11"',
   'typing-extensions>=4.7; python_version<"3.15"',
 ]
@@ -83,7 +84,7 @@ app = [
 # -------------------------------------------------------------------
 
 gateway = [
-  "cryptography>=42.0,<47.0",
+  "cryptography>=51.0.1,<52.0",
   "pydantic>=2.6,<3.0",
   "fastapi>=0.110,<1.0",
   "uvicorn[standard]>=0.30,<1.0",
@@ -101,7 +102,7 @@ all = [
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
   "textual>=8.0,<9.0",
-  "cryptography>=42.0,<47.0",
+  "cryptography>=51.0.1,<52.0",
   "pydantic>=2.6,<3.0",
   "fastapi>=0.110,<1.0",
   "uvicorn[standard]>=0.30,<1.0",
@@ -120,18 +121,17 @@ dev = [
   # App
   "typer>=0.12,<1.0",
   "click>=8.1,<9.0",
-  "httpx2>=2.0,<3.0",
   "textual>=8.0,<9.0",
 
   # Gateway
-  "cryptography>=42.0,<47.0",
+  "cryptography>=51.0.1,<52.0",
   "pydantic>=2.6,<3.0",
   "fastapi>=0.110,<1.0",
   "uvicorn[standard]>=0.30,<1.0",
 
   # Tests / coverage
-  "pytest>=8.1",
-  "pytest-cov>=4.1,<7.0",
+  "pytest>=8.1,<10.0",
+  "pytest-cov>=7.1,<8.0",
   "coverage[toml]>=7.5,<8.0",
   "hypothesis>=6.100,<7.0",
   "pytest-asyncio>=0.24,<2.0",
@@ -140,14 +140,14 @@ dev = [
 
   # Static analysis
   "ruff>=0.5,<1.0",
-  "mypy>=1.11,<2.0",
+  "mypy>=2.5,<3.0",
   "pyright>=1.1.370,<2.0",
-  "types-PyYAML>=6.0.12",
+  "types-PyYAML>=6.0.12.20261217",
   "types-requests>=2.32",
 
   # Documentation
   "mkdocs-material>=9.5,<10.0",
-  "mkdocstrings[python]>=0.25,<1.0",
+  "mkdocstrings[python]>=0.25,<2.0",
 
   # Packaging / release
   "build>=1.2,<2.0",
@@ -191,6 +191,8 @@ Homepage = "https://statline.dev"
 Repository = "https://github.com/StatLineInc/StatLine"
 Issues = "https://github.com/StatLineInc/StatLine/issues"
 Legal = "https://github.com/StatLineInc/StatLine/tree/main/legal"
+Documentation = "https://statline.dev/docs"
+API = "TBD"
 
 # ===================================================================
 # Tooling
